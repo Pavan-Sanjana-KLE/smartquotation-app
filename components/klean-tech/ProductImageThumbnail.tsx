@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { resolveProductImageSrc } from "@/lib/product-image";
+import { assignKleanTechImage } from "@/lib/klean-tech-images";
 
 type ProductImageThumbnailProps = {
   imagePath?: string | null;
@@ -40,7 +41,13 @@ export default function ProductImageThumbnail({
   className,
   style,
 }: ProductImageThumbnailProps) {
-  const src = resolveProductImageSrc(imagePath);
+  const src = resolveProductImageSrc(
+    assignKleanTechImage({
+      imagePath,
+      name: alt,
+      description: alt,
+    }),
+  );
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {

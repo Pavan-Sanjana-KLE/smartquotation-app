@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { assignHsnCode } from "@/lib/hsn-codes";
+import { assignKleanTechImage } from "@/lib/klean-tech-images";
 import { createTtlCache } from "@/lib/ttl-cache";
 
 export type CleantechProduct = {
@@ -49,8 +51,22 @@ function toProduct(row: {
     description: row.description,
     category: row.category,
     defaultRate: Number(row.defaultRate),
-    imagePath: row.imagePath,
-    hsnCode: row.hsnCode,
+    imagePath: assignKleanTechImage({
+      imagePath: row.imagePath,
+      name: row.name,
+      description: row.description,
+      category: row.category,
+      productId: row.id,
+      id: row.id,
+      productCode: row.productCode,
+    }),
+    hsnCode: assignHsnCode({
+      hsnCode: row.hsnCode,
+      name: row.name,
+      description: row.description,
+      category: row.category,
+      productId: row.id,
+    }),
     unit: row.unit,
     productCode: row.productCode,
   };

@@ -1,3 +1,5 @@
+import { assignHsnCode } from "@/lib/hsn-codes";
+
 export type CatalogProduct = {
   id: string;
   name: string;
@@ -35,7 +37,13 @@ function enrichCatalogRow(p: Record<string, unknown>): CatalogProduct {
     unit: String(p.unit || "Nos"),
     warranty: String(p.warranty || specs.warranty || ""),
     defaultRate: Number(p.unitPrice) || 0,
-    hsnCode: String(p.hsnCode ?? ""),
+    hsnCode: assignHsnCode({
+      hsnCode: String(p.hsnCode ?? ""),
+      name: String(p.name),
+      description: tText,
+      category: String(p.category || "General"),
+      productId: String(p.id),
+    }),
     gstRate: Number(p.gstRate ?? 18),
     imagePath: (p.imagePath as string | null) ?? (specs.imagePath as string | null) ?? null,
     imageText: (p.imageText as string | null) ?? (specs.imageText as string | null) ?? null,

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import QuantitySelector from "./QuantitySelector";
 import ProductImageThumbnail from "./ProductImageThumbnail";
@@ -19,10 +19,19 @@ interface Product {
 interface Props {
   activeCategory: "MACHINE" | "SPARE";
   onAddProduct: (product: Product, quantity: number) => void;
+  onAddProducts?: (entries: { product: Product; quantity: number }[]) => void;
+  onSelectionChange?: (entries: { product: Product; quantity: number }[]) => void;
   selectedItems: { productId: string | null; quantity: number }[];
 }
 
-export default function ProductCatalog({ activeCategory, onAddProduct, selectedItems }: Props) {
+export type ProductCatalogHandle = {
+  commitSelectedProducts: () => void;
+};
+
+const ProductCatalog = forwardRef<ProductCatalogHandle, Props>(function ProductCatalog(
+  { activeCategory, onAddProduct, onAddProducts, onSelectionChange, selectedItems },
+  ref,
+) {
   const router = useRouter();
   const pathname = usePathname();
   const [products, setProducts] = useState<Product[]>([]);
@@ -32,18 +41,79 @@ export default function ProductCatalog({ activeCategory, onAddProduct, selectedI
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkedProductIds, setCheckedProductIds] = useState<Set<string>>(new Set());
+  const selectionRef = useRef({ products, quantities, checkedProductIds });
+  selectionRef.current = { products, quantities, checkedProductIds };
+  const seededRef = useRef(false);
 
-  // Remove useEffect that syncs checkedProductIds with selectedItems
-  // to allow independent selection and clearing after addition.
-
-  const handleBulkAdd = () => {
-    const productsToAdd = products.filter((p) => checkedProductIds.has(p.id) && p.category === activeCategory);
-    productsToAdd.forEach((product) => {
-      const qty = quantities[product.id] || 1;
-      onAddProduct(product, qty);
-    });
-    setCheckedProductIds(new Set());
+  const publishSelection = (ids: Set<string>, qtyMap: Record<string, number>) => {
+    if (!onSelectionChange) return;
+    const entries: { product: Product; quantity: number }[] = [];
+    for (const id of ids) {
+      const product = selectionRef.current.products.find((item) => item.id === id);
+      if (!product) continue;
+      entries.push({ product, quantity: qtyMap[id] || 1 });
+    }
+    onSelectionChange(entries);
   };
+
+  useEffect(() => {
+    if (seededRef.current || products.length === 0) return;
+    const ids = new Set<string>();
+    const qtyUpdates: Record<string, number> = {};
+    for (const item of selectedItems) {
+      if (item.productId && products.some((product) => product.id === item.productId)) {
+        ids.add(item.productId);
+        qtyUpdates[item.productId] = item.quantity;
+      }
+    }
+    setCheckedProductIds(ids);
+    if (Object.keys(qtyUpdates).length > 0) {
+      setQuantities((prev) => ({ ...prev, ...qtyUpdates }));
+    }
+    seededRef.current = true;
+  }, [products, selectedItems]);
+
+  useEffect(() => {
+    if (!seededRef.current) return;
+    setCheckedProductIds((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (selectedItems.some((item) => item.productId === id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+    setQuantities((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const item of selectedItems) {
+        if (!item.productId || next[item.productId] === item.quantity) continue;
+        next[item.productId] = item.quantity;
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [selectedItems]);
+
+  useImperativeHandle(ref, () => ({
+    commitSelectedProducts: () => {
+      const current = selectionRef.current;
+      const productsToAdd = current.products
+        .filter((product) => current.checkedProductIds.has(product.id))
+        .map((product) => ({
+          product,
+          quantity: current.quantities[product.id] || 1,
+        }));
+      if (productsToAdd.length === 0) return;
+      if (onAddProducts) {
+        onAddProducts(productsToAdd);
+      } else {
+        productsToAdd.forEach(({ product, quantity }) => onAddProduct(product, quantity));
+      }
+      setCheckedProductIds(new Set());
+    },
+  }), [onAddProduct, onAddProducts]);
 
   useEffect(() => {
     const loadProducts = async () => {
@@ -70,19 +140,17 @@ export default function ProductCatalog({ activeCategory, onAddProduct, selectedI
   }, []);
 
   const handleQuantityChange = (productId: string, qty: number) => {
-    setQuantities((prev) => ({ ...prev, [productId]: qty }));
+    const nextQuantities = { ...quantities, [productId]: qty };
+    setQuantities(nextQuantities);
+    if (checkedProductIds.has(productId)) publishSelection(checkedProductIds, nextQuantities);
   };
 
   const handleCheckboxChange = (productId: string, checked: boolean) => {
-    setCheckedProductIds((prev) => {
-      const next = new Set(prev);
-      if (checked) {
-        next.add(productId);
-      } else {
-        next.delete(productId);
-      }
-      return next;
-    });
+    const next = new Set(checkedProductIds);
+    if (checked) next.add(productId);
+    else next.delete(productId);
+    setCheckedProductIds(next);
+    publishSelection(next, quantities);
   };
 
   const getFilteredAndSortedProducts = () => {
@@ -159,27 +227,6 @@ export default function ProductCatalog({ activeCategory, onAddProduct, selectedI
             <option value="price_high">Price (High to Low)</option>
           </select>
         </div>
-        <button
-          type="button"
-          onClick={handleBulkAdd}
-          disabled={checkedProductIds.size === 0}
-          style={{
-            padding: "12px 20px",
-            background: checkedProductIds.size === 0 
-              ? "#cbd5e1" 
-              : "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-            color: "white",
-            border: "none",
-            borderRadius: "10px",
-            cursor: checkedProductIds.size === 0 ? "not-allowed" : "pointer",
-            fontWeight: "600",
-            fontSize: "0.875rem",
-            boxShadow: checkedProductIds.size === 0 ? "none" : "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-            transition: "all 0.2s"
-          }}
-        >
-          Add Selected Products ({checkedProductIds.size})
-        </button>
       </div>
 
       <div style={{ 
@@ -246,7 +293,7 @@ export default function ProductCatalog({ activeCategory, onAddProduct, selectedI
                   <td style={{ padding: "14px 16px" }}>
                     <ProductImageThumbnail
                       imagePath={product.imagePath}
-                      alt=""
+                      alt={product.name}
                       width={60}
                       height={60}
                     />
@@ -303,4 +350,6 @@ export default function ProductCatalog({ activeCategory, onAddProduct, selectedI
       </div>
     </div>
   );
-}
+});
+
+export default ProductCatalog;

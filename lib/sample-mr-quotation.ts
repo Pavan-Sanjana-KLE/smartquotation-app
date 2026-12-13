@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import type { CompanySettings } from "@prisma/client";
 import type { QuotationFormValues, QuotationSection, QuotationWithRelations } from "@/types";
+import { withQuotationItemHsn } from "@/lib/hsn-codes";
 import {
   MR_SAMPLE_CATALOG,
   getMrSampleByFilename,
@@ -70,7 +71,7 @@ export function getMrMasterTemplate(): QuotationWithRelations {
       createdAt: now,
       updatedAt: now,
     },
-    items: (MR_MASTER_TEMPLATE.items || []).map((it, idx) => ({
+    items: (MR_MASTER_TEMPLATE.items || []).map((it, idx) => withQuotationItemHsn({
       ...it,
       id: `master-item-${idx}`,
       quotationId: "master-template",
@@ -95,7 +96,7 @@ export function loadMrQuotationSample(sample?: string | null): QuotationWithRela
       createdAt: new Date(raw.customer.createdAt),
       updatedAt: new Date(raw.customer.updatedAt),
     },
-    items: (raw.items ?? []).map((item: Record<string, unknown>) => ({
+    items: (raw.items ?? []).map((item: Record<string, unknown>) => withQuotationItemHsn({
       ...item,
       qty: Number(item.qty),
       rate: Number(item.rate),
@@ -139,7 +140,7 @@ export function mrSampleToFormValues(quote: QuotationWithRelations): QuotationFo
       section: it.section,
       serialNo: it.serialNo,
       category: it.category,
-      title: it.title || it.category,
+      title: (it as { title?: string }).title || it.category,
       description: it.description,
       warranty: it.warranty || "",
       qty: Number(it.qty),
@@ -149,6 +150,7 @@ export function mrSampleToFormValues(quote: QuotationWithRelations): QuotationFo
       imageUrl: it.imageUrl,
       imageText: it.imageText,
       productId: it.productId,
+      hsnCode: (it as { hsnCode?: string }).hsnCode,
       variableValues: (it.variableValues as Record<string, string>) ?? {},
       templateText: it.description,
       poolTypeFilter: (it as { poolTypeFilter?: "skimmer" | "overflow" }).poolTypeFilter,

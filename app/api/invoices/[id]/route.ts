@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { writeAudit } from "@/lib/audit";
 import { invalidateActivityCache } from "@/lib/data/activity";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function GET(
   req: Request,
@@ -22,7 +23,19 @@ export async function GET(
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }
 
-    return NextResponse.json(invoice);
+    const items = Array.isArray(invoice.items)
+      ? (invoice.items as Array<Record<string, unknown>>).map((item) => ({
+          ...item,
+          hsn: assignHsnCode({
+            hsnCode: String(item.hsn ?? item.hsnCode ?? ""),
+            name: String(item.description ?? ""),
+            description: String(item.description ?? ""),
+            productId: typeof item.productId === "string" ? item.productId : null,
+          }),
+        }))
+      : invoice.items;
+
+    return NextResponse.json({ ...invoice, items });
   } catch (error) {
     console.error("Error fetching invoice:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

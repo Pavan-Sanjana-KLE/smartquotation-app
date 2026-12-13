@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -72,7 +73,12 @@ export async function POST(req: Request) {
             defaultRate: p.defaultRate,
             unit: p.unit,
             category: p.category || "Database",
-            hsnCode: p.hsnCode,
+            hsnCode: assignHsnCode({
+              hsnCode: p.hsnCode,
+              name: p.name,
+              description: p.description,
+              category: p.category,
+            }),
             gstRate: p.gstRate,
           })),
         },

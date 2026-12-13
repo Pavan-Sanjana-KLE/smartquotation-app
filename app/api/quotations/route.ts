@@ -7,6 +7,8 @@ import { recalculateQuotationTotals } from "@/lib/security/totals";
 import { jsonError } from "@/lib/security/errors";
 import { writeAudit } from "@/lib/audit";
 import { invalidateActivityCache } from "@/lib/data/activity";
+import { withQuotationItemHsn } from "@/lib/hsn-codes";
+import { isKleanTechQuotation, withQuotationItemKleanTechImage } from "@/lib/klean-tech-images";
 
 export async function GET(req: Request) {
   try {
@@ -88,10 +90,14 @@ export async function POST(req: Request) {
 
     const validProductIds = new Set(validProducts.map((p) => p.id));
 
-    const sanitizedItems = data.items.map(item => ({
-      ...item,
-      productId: item.productId && validProductIds.has(item.productId) ? item.productId : null
-    }));
+    const kleanTech = isKleanTechQuotation(data as unknown as Record<string, unknown>);
+    const sanitizedItems = data.items.map(item => {
+      const withHsn = withQuotationItemHsn({
+        ...item,
+        productId: item.productId && validProductIds.has(item.productId) ? item.productId : null
+      });
+      return kleanTech ? withQuotationItemKleanTechImage(withHsn) : withHsn;
+    });
 
     // Upsert quotation based on quoteNumber
     const quotation = await prisma.quotation.upsert({

@@ -6,6 +6,7 @@ import {
   getMRCatalogProductsFromDefinitions,
 } from "@/lib/templates/mr-catalog";
 import { getAuthenticatedSession } from "@/lib/security/auth";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function GET(request: Request) {
   const session = await getAuthenticatedSession();
@@ -62,7 +63,17 @@ export async function GET(request: Request) {
       orderBy: { name: "asc" },
     });
 
-    return NextResponse.json(products);
+    return NextResponse.json(
+      products.map((product) => ({
+        ...product,
+        hsnCode: assignHsnCode({
+          name: product.name,
+          description: product.description,
+          category: product.category,
+          productId: product.id,
+        }),
+      })),
+    );
   } catch (error) {
     console.error("Error fetching catalog:", error);
     return NextResponse.json({ error: "Failed to fetch catalog" }, { status: 500 });

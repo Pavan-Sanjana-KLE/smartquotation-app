@@ -1,4 +1,5 @@
 import type { CatalogProduct } from "@/lib/catalog-cache";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export type InvoiceCatalogProduct = {
   id: string;
@@ -18,7 +19,13 @@ export function mapCatalogToInvoiceProduct(p: CatalogProduct): InvoiceCatalogPro
     name: p.name,
     description: p.description,
     defaultRate: p.defaultRate,
-    hsnCode: p.hsnCode ?? "",
+    hsnCode: assignHsnCode({
+      hsnCode: p.hsnCode,
+      name: p.name,
+      description: p.description,
+      category: p.category,
+      productId: p.id,
+    }),
     gstRate: p.gstRate ?? 18,
     unit: p.unit || "Nos",
     imagePath: p.imagePath,
@@ -56,7 +63,13 @@ export async function fetchLiveMRProduct(id: string): Promise<InvoiceCatalogProd
       name: p.name,
       description: p.description || "",
       defaultRate: Number(p.defaultRate),
-      hsnCode: p.hsnCode || "",
+      hsnCode: assignHsnCode({
+        hsnCode: p.hsnCode,
+        name: p.name,
+        description: p.description,
+        category: p.category,
+        productId: p.id,
+      }),
       gstRate: Number(p.gstRate ?? 18),
       unit: p.unit || "Nos",
       imagePath: p.imagePath,

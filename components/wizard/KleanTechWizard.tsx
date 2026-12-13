@@ -1,15 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import CategoryTabs from "@/components/klean-tech/CategoryTabs";
-import ProductCatalog from "@/components/klean-tech/ProductCatalog";
+import ProductCatalog, { type ProductCatalogHandle } from "@/components/klean-tech/ProductCatalog";
 import SelectedItemsTable from "@/components/klean-tech/SelectedItemsTable";
 import ProductManagerModal from "@/components/klean-tech/ProductManagerModal";
 import ProductImageThumbnail from "@/components/klean-tech/ProductImageThumbnail";
 import KleanTechQuotationTemplate from "@/components/templates/KleanTechQuotationTemplate";
 import { Pencil, Check, X } from "lucide-react";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { quotationItemHsn } from "@/lib/hsn-codes";
+import { assignKleanTechImage } from "@/lib/klean-tech-images";
 import "@/styles/wizard.css"; // Reuse existing styles if possible
 
 interface Product {
@@ -72,6 +74,7 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const [step, setStep] = useState(1);
+  const catalogRef = useRef<ProductCatalogHandle>(null);
   const showManageProducts = searchParams.get("manageProducts") === "true";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quoteId, setQuoteId] = useState<string | null>(id || null);
@@ -162,8 +165,19 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
             productId: it.productId,
             code: it.variableValues?.code || "",
             description: it.description,
-            imagePath: it.imageUrl || "",
-            hsnCode: it.variableValues?.hsnCode || "",
+            imagePath: assignKleanTechImage({
+              imageUrl: it.imageUrl,
+              description: it.description,
+              category: it.category,
+              productId: it.productId,
+            }),
+            hsnCode: quotationItemHsn({
+              hsnCode: it.variableValues?.hsnCode,
+              description: it.description,
+              category: it.category,
+              productId: it.productId,
+              variableValues: it.variableValues,
+            }),
             unitPrice: Number(it.rate),
             quantity: Number(it.qty),
             lineTotal: Number(it.amount),
@@ -200,7 +214,19 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
       const saved = localStorage.getItem("klean_tech_draft");
       if (saved) {
         try {
-          setFormData(JSON.parse(saved));
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed?.items)) {
+            parsed.items = parsed.items.map((item: QuotationItem) => ({
+              ...item,
+              imagePath: assignKleanTechImage({
+                imagePath: item.imagePath,
+                description: item.description,
+                category: item.type,
+                productId: item.productId,
+              }),
+            }));
+          }
+          setFormData(parsed);
         } catch (e) {
           console.error("Error parsing draft", e);
         }
@@ -218,30 +244,93 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const applyCatalogProduct = (items: QuotationItem[], product: Product, quantity: number): QuotationItem[] => {
+    const existingItemIndex = items.findIndex((item) => item.productId === product.id);
+
+    if (existingItemIndex >= 0) {
+      const nextItems = [...items];
+      nextItems[existingItemIndex] = {
+        ...nextItems[existingItemIndex],
+        quantity,
+        lineTotal: quantity * nextItems[existingItemIndex].unitPrice,
+      };
+      return nextItems;
+    }
+
+    const newItem: QuotationItem = {
+      type: product.category as "MACHINE" | "SPARE",
+      productId: product.id,
+      code: product.code || "",
+      description: product.description || product.name,
+      imagePath: assignKleanTechImage({
+        imagePath: product.imagePath,
+        name: product.name,
+        description: product.description,
+        category: product.category,
+        productId: product.id,
+      }),
+      hsnCode: quotationItemHsn({
+        hsnCode: product.hsnCode,
+        title: product.name,
+        description: product.description,
+        category: product.category,
+        productId: product.id,
+      }),
+      unitPrice: product.defaultRate,
+      quantity,
+      lineTotal: product.defaultRate * quantity,
+    };
+    return [...items, newItem];
+  };
+
   const handleAddProductFromCatalog = (product: Product, quantity: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      items: applyCatalogProduct(prev.items, product, quantity),
+    }));
+  };
+
+  const handleAddProductsFromCatalog = (entries: { product: Product; quantity: number }[]) => {
+    setFormData((prev) => ({
+      ...prev,
+      items: entries.reduce(
+        (items, entry) => applyCatalogProduct(items, entry.product, entry.quantity),
+        prev.items,
+      ),
+    }));
+  };
+
+  const handleCatalogSelectionChange = (entries: { product: Product; quantity: number }[]) => {
     setFormData((prev) => {
-      const existingItemIndex = prev.items.findIndex((item) => item.productId === product.id);
-      
-      if (existingItemIndex >= 0) {
-        const newItems = [...prev.items];
-        newItems[existingItemIndex].quantity = quantity;
-        newItems[existingItemIndex].lineTotal = newItems[existingItemIndex].quantity * newItems[existingItemIndex].unitPrice;
-        return { ...prev, items: newItems };
-      } else {
-        const newItem: QuotationItem = {
-          type: product.category as "MACHINE" | "SPARE",
-          productId: product.id,
-          code: product.code || "",
-          description: product.description || product.name,
-          imagePath: product.imagePath || "",
-          hsnCode: product.hsnCode || "",
-          unitPrice: product.defaultRate,
-          quantity: quantity,
-          lineTotal: product.defaultRate * quantity,
-        };
-        return { ...prev, items: [...prev.items, newItem] };
+      const manual = prev.items.filter((item) => !item.productId);
+      const nextCatalog = entries.map((entry) => {
+        const existing = prev.items.find((item) => item.productId === entry.product.id);
+        if (existing) {
+          if (existing.quantity === entry.quantity) return existing;
+          return {
+            ...existing,
+            quantity: entry.quantity,
+            lineTotal: entry.quantity * existing.unitPrice,
+          };
+        }
+        return applyCatalogProduct([], entry.product, entry.quantity)[0];
+      });
+      const nextItems = [...nextCatalog, ...manual];
+      if (
+        nextItems.length === prev.items.length &&
+        nextItems.every((item, index) => item === prev.items[index])
+      ) {
+        return prev;
       }
+      return { ...prev, items: nextItems };
     });
+  };
+
+  const goToStep = (nextStep: number) => {
+    if (step === 2 && nextStep > 2) {
+      catalogRef.current?.commitSelectedProducts();
+    }
+    setStep(nextStep);
   };
 
   const handleUpdateQuantity = (index: number, quantity: number) => {
@@ -371,7 +460,7 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
           <div
             key={s}
             className={`step-indicator ${step === s ? "active" : step > s ? "completed" : ""}`}
-            onClick={() => setStep(s)}
+            onClick={() => goToStep(s)}
             style={{ cursor: "pointer" }}
           >
             <span className="step-num">{s}</span>
@@ -440,7 +529,14 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
               {/* Left Column - 70% */}
               <div style={{ flex: "0 0 70%", maxWidth: "70%" }}>
                 <CategoryTabs activeCategory={activeCategory} onCategoryChange={setActiveCategory} />
-                <ProductCatalog activeCategory={activeCategory} onAddProduct={handleAddProductFromCatalog} selectedItems={formData.items} />
+                <ProductCatalog
+                  ref={catalogRef}
+                  activeCategory={activeCategory}
+                  onAddProduct={handleAddProductFromCatalog}
+                  onAddProducts={handleAddProductsFromCatalog}
+                  onSelectionChange={handleCatalogSelectionChange}
+                  selectedItems={formData.items}
+                />
               </div>
 
               {/* Right Column - 30% */}
@@ -456,7 +552,7 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
                         <div key={idx} style={{ display: "flex", gap: "12px", marginBottom: "16px", borderBottom: "1px solid #f1f5f9", paddingBottom: "16px" }}>
                           <ProductImageThumbnail
                             imagePath={item.imagePath}
-                            alt=""
+                            alt={item.description}
                             width={48}
                             height={48}
                           />
@@ -571,38 +667,10 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
                           <td style={{ padding: "14px 16px" }}>
                             <ProductImageThumbnail
                               imagePath={displayItem.imagePath}
-                              alt=""
+                              alt={displayItem.description}
                               width={50}
                               height={50}
                             />
-                            {isEditing && (
-                              <div style={{ marginTop: "4px" }}>
-                                <input 
-                                  type="file" 
-                                  accept="image/*" 
-                                  onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    if (file) {
-                                      const reader = new FileReader();
-                                      reader.onload = (evt) => {
-                                        setEditRowData({ ...displayItem, imagePath: evt.target?.result as string });
-                                      };
-                                      reader.readAsDataURL(file);
-                                    }
-                                  }} 
-                                  style={{ fontSize: "0.75rem", width: "100%" }}
-                                />
-                                {displayItem.imagePath && (
-                                  <button 
-                                    type="button" 
-                                    onClick={() => setEditRowData({ ...displayItem, imagePath: "" })}
-                                    style={{ fontSize: "0.75rem", color: "#ef4444", border: "none", background: "none", cursor: "pointer", marginTop: "4px" }}
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </div>
-                            )}
                           </td>
                           <td style={{ padding: "14px 16px", fontSize: "0.875rem", color: "#0f172a" }}>
                             {isEditing ? (
@@ -718,22 +786,21 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
             <h2 style={{ fontSize: "1.25rem", fontWeight: "700", color: "#0f172a", marginBottom: "20px" }}>Step 5: Preview & Generate</h2>
             
             <div style={{ 
-              display: "flex", 
-              justifyContent: "center", 
               background: "#f1f5f9", 
               padding: "40px", 
               borderRadius: "12px",
               boxShadow: "inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)",
-              maxHeight: "800px",
-              overflowY: "auto"
+              maxHeight: "80vh",
+              overflow: "auto"
             }}>
               <div style={{ 
-                width: "794px", 
+                width: "100%",
+                maxWidth: "794px",
+                margin: "0 auto",
                 background: "white", 
                 boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
                 borderRadius: "4px",
-                border: "1px solid #e2e8f0",
-                overflow: "hidden"
+                border: "1px solid #e2e8f0"
               }}>
                 <KleanTechQuotationTemplate data={formData} />
               </div>
@@ -748,7 +815,7 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
               >
                 {isSubmitting ? "Saving…" : "Save & Generate"}
               </button>
-              <button className="btn btn-secondary" onClick={() => setStep(4)} disabled={isSubmitting}>Edit Details</button>
+              <button className="btn btn-secondary" onClick={() => goToStep(4)} disabled={isSubmitting}>Edit Details</button>
             </div>
           </div>
         )}
@@ -756,14 +823,14 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
 
       <div className="wizard-footer" style={{ marginTop: "32px", display: "flex", justifyContent: "space-between" }}>
         {step > 1 && (
-          <button className="btn btn-secondary" onClick={() => setStep(step - 1)}>← Previous</button>
+          <button className="btn btn-secondary" onClick={() => goToStep(step - 1)}>← Previous</button>
         )}
         {step === 1 && <div></div>}
         
         {step < 5 ? (
           <button 
             className="btn btn-primary" 
-            onClick={() => setStep(step + 1)}
+            onClick={() => goToStep(step + 1)}
             disabled={step === 1 && isDuplicateReference}
           >
             Next Step →

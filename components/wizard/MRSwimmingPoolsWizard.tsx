@@ -26,6 +26,7 @@ import "@/styles/dialog.css";
 import { CheckCircle2, AlertTriangle, Loader2, Plus, PenLine, FilePenLine } from "lucide-react";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useAppAlert } from "@/components/ui/AppAlert";
+import { quotationItemHsn } from "@/lib/hsn-codes";
 
 const DEFAULT_TERMS = MR_MASTER_TEMPLATE.terms ?? `1. Single phase connection up to the plant room is in your scope of work.
 2. Back wash line after the plant room and water supply to balance tank is in your scope.
@@ -244,6 +245,8 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
           ? renderTemplate(it.templateText, it.variableValues || {})
           : it.description,
         templateText: it.templateText || it.description,
+        hsnCode: quotationItemHsn(it),
+        variableValues: { ...(it.variableValues || {}), hsnCode: quotationItemHsn(it) },
       })),
     };
     setFormData(enriched);
@@ -314,7 +317,8 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
             items: data.items.map((it: any) => ({
               ...it,
               title: it.title || it.category || "",
-              variableValues: it.variableValues || {},
+              hsnCode: quotationItemHsn(it),
+              variableValues: { ...(it.variableValues || {}), hsnCode: quotationItemHsn(it) },
             })),
             sections: (data.sections && data.sections.length > 0) ? data.sections : DEFAULT_SECTIONS,
             notes: data.notes || "",
@@ -580,7 +584,8 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
       rate: 0,
       amount: 0,
       productId: null,
-      variableValues: {},
+      hsnCode: quotationItemHsn({ title: "", description: "Enter product description", category: "General" }),
+      variableValues: { hsnCode: quotationItemHsn({ title: "", description: "Enter product description", category: "General" }) },
       isCustom: true,
     };
     const newIndex = formData.items.length;
@@ -625,35 +630,6 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
       return { ...prev, items: newItems };
     });
     setHasUnsavedChanges(true);
-  };
-
-  const handleImageUpload = async (idx: number, file: File | undefined) => {
-    if (!file) return;
-    const formDataObj = new FormData();
-    formDataObj.append("file", file);
-
-    try {
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formDataObj,
-      });
-      const data = await res.json();
-      if (data.url) {
-        updateItem(idx, "imageUrl", data.url);
-      } else {
-        await showAlert({
-          title: "Upload failed",
-          message: data.error || "Could not upload the image.",
-          variant: "error",
-        });
-      }
-    } catch {
-      await showAlert({
-        title: "Upload failed",
-        message: "Could not upload the image. Please try again.",
-        variant: "error",
-      });
-    }
   };
 
   const updateVariable = (idx: number, v: string, val: string) => {
@@ -770,13 +746,22 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
       defaultRate?: number;
       imagePath?: string | null;
       imageText?: string | null;
+      hsnCode?: string | null;
       templateVariables?: string[];
       defaultVariableValues?: Record<string, string>;
       poolTypeFilter?: "skimmer" | "overflow" | null;
     },
   ) => {
+    const hsnCode = quotationItemHsn({
+      hsnCode: product.hsnCode,
+      title: product.name,
+      description: product.description,
+      category: product.category,
+      productId: product.id,
+    });
     const initialVars: Record<string, string> = {
       ...(product.defaultVariableValues || {}),
+      hsnCode,
     };
     (product.templateVariables || []).forEach((v) => {
       if (initialVars[v] === undefined) initialVars[v] = "";
@@ -794,6 +779,7 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
       rate: Number(product.defaultRate) || 0,
       amount: Number(product.defaultRate) || 0,
       productId: product.id,
+      hsnCode,
       variableValues: initialVars,
       imageUrl: product.imagePath,
       imageText: product.imageText,
@@ -806,7 +792,9 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
   const renderProductCard = (idx: number, displaySerial: number) => {
     const item = formData.items[idx];
     const isTemplate = !!item.productId;
-    const templateVariables = item.variableValues ? Object.keys(item.variableValues) : [];
+    const templateVariables = item.variableValues
+      ? Object.keys(item.variableValues).filter((key) => key !== "hsnCode")
+      : [];
 
     return (
       <div key={idx} className="product-card">
@@ -814,7 +802,6 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
           {item.imageUrl ? (
             <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <img src={item.imageUrl} alt="product" />
-              <button className="remove-img-btn" onClick={() => updateItem(idx, "imageUrl", null)}>✕</button>
             </div>
           ) : item.imageText ? (
             <div
@@ -836,14 +823,6 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
           ) : (
             <div className="image-upload-placeholder">
               <span style={{ fontSize: '10px' }}>No Image</span>
-              <input 
-                type="file" 
-                accept="image/*" 
-                onChange={(e) => handleImageUpload(idx, e.target.files?.[0])}
-                style={{ display: 'none' }}
-                id={`upload-${idx}`}
-              />
-              <label htmlFor={`upload-${idx}`} className="upload-btn" style={{ fontSize: '10px', padding: '2px 8px' }}>Upload</label>
             </div>
           )}
         </div>
@@ -863,6 +842,9 @@ export default function MRSwimmingPoolsWizard({ id, mode = "edit", sample }: Pro
               />
               {item.descriptionOverride && <span className="badge manual">Manual Paragraph</span>}
               {!isTemplate && <span className="badge custom">Custom</span>}
+              <span className="badge" style={{ background: "#e0f2fe", color: "#0369a1" }}>
+                HSN {quotationItemHsn(item)}
+              </span>
             </div>
             <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
               <button 

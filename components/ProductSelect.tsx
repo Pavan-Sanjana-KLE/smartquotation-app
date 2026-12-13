@@ -13,6 +13,7 @@ interface Product {
   unit: string;
   warranty: string;
   defaultRate: number;
+  hsnCode?: string | null;
   imagePath?: string | null;
   imageText?: string | null;
   templateText?: string;

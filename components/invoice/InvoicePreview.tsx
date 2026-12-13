@@ -2,6 +2,7 @@
 
 import React from "react";
 import { formatCurrencyINR } from "@/lib/utils";
+import { assignHsnCode } from "@/lib/hsn-codes";
 import "@/styles/invoice.css";
 
 interface InvoiceItem {
@@ -122,7 +123,12 @@ export default function InvoicePreview({ data, totals }: Props) {
           {data.items.map((item, index) => (
             <tr key={index}>
               <td className="text-center">{index + 1}</td>
-              <td style={{ textTransform: 'uppercase', whiteSpace: 'pre-wrap' }}>{item.description}</td>
+              <td style={{ textTransform: 'uppercase', whiteSpace: 'pre-wrap' }}>
+                {item.description}
+                <div style={{ marginTop: 4, fontSize: 11, fontWeight: 600 }}>
+                  HSN: {assignHsnCode({ hsnCode: item.hsn, name: item.description, description: item.description })}
+                </div>
+              </td>
               <td className="text-right">{Number(item.unitPrice || 0).toFixed(2)}{item.unit ? ` / ${item.unit}` : ""}</td>
               <td className="text-center">{item.qty}</td>
               <td className="text-right">{Number(item.total || 0).toFixed(2)}</td>

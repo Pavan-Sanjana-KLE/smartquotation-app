@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
+import { assignHsnCode, withAssignedHsn } from "@/lib/hsn-codes";
+import { assignKleanTechImage, isKleanTechCatalogProduct } from "@/lib/klean-tech-images";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -14,7 +16,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!product) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  return NextResponse.json(product);
+  return NextResponse.json(
+    withAssignedHsn({
+      ...product,
+      productId: product.id,
+      imagePath: isKleanTechCatalogProduct(product)
+        ? assignKleanTechImage({
+            imagePath: product.imagePath,
+            name: product.name,
+            description: product.description,
+            category: product.category,
+            productId: product.id,
+            id: product.id,
+            productCode: product.productCode,
+          })
+        : product.imagePath,
+    }),
+  );
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -36,12 +54,23 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         ...(category !== undefined && { category }),
         ...(defaultRate !== undefined && { defaultRate: parseFloat(defaultRate.toString()) }),
         ...(unit !== undefined && { unit }),
-        ...(hsnCode !== undefined && { hsnCode }),
-        ...(imagePath !== undefined && { imagePath }),
+        ...(hsnCode !== undefined && {
+          hsnCode: assignHsnCode({
+            hsnCode,
+            name,
+            description,
+            category,
+          }),
+        }),
+        ...(imagePath !== undefined && {
+          imagePath: isKleanTechCatalogProduct({ category })
+            ? assignKleanTechImage({ imagePath, name, description, category, id })
+            : imagePath,
+        }),
       }
     });
 
-    return NextResponse.json(product);
+    return NextResponse.json(withAssignedHsn({ ...product, productId: product.id }));
   } catch (error: any) {
     console.error("PUT product failed:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

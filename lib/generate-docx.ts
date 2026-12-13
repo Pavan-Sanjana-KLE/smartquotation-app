@@ -20,6 +20,9 @@ import { isOverflowPool } from "@/lib/mr-pool-utils";
 import type { QuotationWithRelations } from "@/types";
 import type { CompanySettings } from "@prisma/client";
 import type { ProjectSpecifications } from "@/types";
+import { quotationItemHsn } from "@/lib/hsn-codes";
+import { quotationItemKleanTechImage } from "@/lib/klean-tech-images";
+import { resolveProductImageSrc } from "@/lib/product-image";
 import fs from "fs";
 import path from "path";
 
@@ -193,9 +196,16 @@ async function generateKleanTechDocx(
 
   const dataRows = quote.items.map((item, idx) => {
     let imageCell = cell("", 15);
-    if (item.imageUrl) {
-      const localImagePath = path.join(process.cwd(), "public", item.imageUrl);
-      if (fs.existsSync(localImagePath)) {
+    const itemImage = quotationItemKleanTechImage(item);
+    if (itemImage) {
+      const resolved = resolveProductImageSrc(itemImage) || itemImage;
+      const relative = resolved.startsWith("/") ? resolved.slice(1) : resolved;
+      const localImagePath = [
+        path.join(process.cwd(), "public", relative),
+        path.join(process.cwd(), relative),
+        path.join(process.cwd(), "public", itemImage),
+      ].find((candidate) => fs.existsSync(candidate));
+      if (localImagePath) {
         try {
           const imageBuffer = fs.readFileSync(localImagePath);
           const ext = path.extname(localImagePath).slice(1);
@@ -228,7 +238,7 @@ async function generateKleanTechDocx(
         cell(String(idx + 1), 5, { align: AlignmentType.CENTER }),
         cell(item.description, 40),
         imageCell,
-        cell((item as any).hsnCode || "", 10),
+        cell(quotationItemHsn(item), 10),
         cell(formatCurrencyINR(Number(item.rate)), 10, { align: AlignmentType.RIGHT }),
         cell(String(Number(item.qty)), 10, { align: AlignmentType.CENTER }),
         cell(formatCurrencyINR(Number(item.amount)), 10, { align: AlignmentType.RIGHT }),
@@ -633,6 +643,9 @@ export async function quotationToDocxBuffer(
         const descriptionCellChildren: Paragraph[] = [
           new Paragraph({
             children: [new TextRun({ text: titleText, bold: true, size: 20, allCaps: true })],
+          }),
+          new Paragraph({
+            children: [new TextRun({ text: `HSN: ${quotationItemHsn(it)}`, size: 16, color: "334155" })],
           }),
           ...restLines.map(line => {
             const isMakeLine = line.toUpperCase().includes("MAKE :");

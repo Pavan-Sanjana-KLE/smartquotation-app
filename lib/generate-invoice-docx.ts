@@ -13,6 +13,7 @@ import {
 } from "docx";
 import fs from "fs";
 import path from "path";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function generateInvoiceDocx(invoice: any): Promise<Buffer> {
   const items = invoice.items as any[];
@@ -151,9 +152,15 @@ export async function generateInvoiceDocx(invoice: any): Promise<Buffer> {
                   children: [
                     new TableCell({ children: [new Paragraph({ text: (index + 1).toString(), alignment: AlignmentType.CENTER })] }),
                     new TableCell({ 
-                      children: (item.description || "").split('\n').map((line: string) => 
-                        new Paragraph({ text: line.toUpperCase(), spacing: { after: 0 } })
-                      )
+                      children: [
+                        ...(item.description || "").split('\n').map((line: string) => 
+                          new Paragraph({ text: line.toUpperCase(), spacing: { after: 0 } })
+                        ),
+                        new Paragraph({
+                          text: `HSN: ${assignHsnCode({ hsnCode: item.hsn || item.hsnCode, name: item.description, description: item.description, productId: item.productId })}`,
+                          spacing: { after: 0 },
+                        }),
+                      ]
                     }),
                     new TableCell({ children: [new Paragraph({ text: Number(item.unitPrice).toFixed(2), alignment: AlignmentType.RIGHT })] }),
                     new TableCell({ children: [new Paragraph({ text: item.qty.toString(), alignment: AlignmentType.CENTER })] }),

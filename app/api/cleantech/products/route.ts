@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { invalidateCleantechProductCache, listCleantechProducts } from "@/lib/cleantech-products";
+import { assignHsnCode } from "@/lib/hsn-codes";
+import { assignKleanTechImage } from "@/lib/klean-tech-images";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -42,8 +44,18 @@ export async function POST(request: Request) {
           description: p.description,
           category: p.category,
           defaultRate: parseFloat(p.defaultRate.toString()),
-          hsnCode: p.hsnCode || "",
-          imagePath: p.imagePath,
+          hsnCode: assignHsnCode({
+            hsnCode: p.hsnCode,
+            name: p.name,
+            description: p.description,
+            category: p.category,
+          }),
+          imagePath: assignKleanTechImage({
+            imagePath: p.imagePath,
+            name: p.name,
+            description: p.description,
+            category: p.category,
+          }),
           unit: p.unit || "Nos",
         })),
       });
@@ -63,8 +75,8 @@ export async function POST(request: Request) {
         description,
         category,
         defaultRate: parseFloat(defaultRate.toString()),
-        hsnCode: hsnCode || "",
-        imagePath,
+        hsnCode: assignHsnCode({ hsnCode, name, description, category }),
+        imagePath: assignKleanTechImage({ imagePath, name, description, category }),
         unit: unit || "Nos",
       },
     });

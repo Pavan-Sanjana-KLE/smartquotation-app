@@ -127,6 +127,12 @@ async function main() {
   const { seedMrQuotations } = require("./seed-mr-quotations");
   await seedMrQuotations();
 
+  const { backfillHsnCodes } = require("./backfill-hsn");
+  await backfillHsnCodes();
+
+  const { backfillKleanTechImages } = require("./backfill-klean-images");
+  await backfillKleanTechImages();
+
   if (process.env.NODE_ENV !== "production") {
     console.log("Seed complete.");
     console.log("App entry is Google sign-in for allowlisted emails.");

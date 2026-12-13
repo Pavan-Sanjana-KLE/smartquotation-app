@@ -1,4 +1,5 @@
 import { PrismaClient } from "../generated-client";
+import { assignHsnCode } from "../lib/hsn-codes";
 import { MR_PRODUCT_DEFINITIONS } from "../lib/templates/mr-product-definitions";
 
 const prisma = new PrismaClient();
@@ -20,6 +21,12 @@ export async function seedProducts() {
         imagePath: def.imagePath,
         imageText: def.imageText ?? null,
         sortOrder: def.sortOrder,
+        hsnCode: assignHsnCode({
+          productId: def.id,
+          name: def.name,
+          description: def.description,
+          category: def.category,
+        }),
       },
       create: {
         id: def.id,
@@ -33,6 +40,12 @@ export async function seedProducts() {
         imagePath: def.imagePath,
         imageText: def.imageText ?? null,
         sortOrder: def.sortOrder,
+        hsnCode: assignHsnCode({
+          productId: def.id,
+          name: def.name,
+          description: def.description,
+          category: def.category,
+        }),
       },
     });
   }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { withAssignedHsn } from "@/lib/hsn-codes";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -22,7 +23,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ error: "Database not found" }, { status: 404 });
     }
     const { securityPin, ...safeDatabase } = database;
-    return NextResponse.json({ ...safeDatabase, hasPin: Boolean(securityPin) });
+    return NextResponse.json({
+      ...safeDatabase,
+      hasPin: Boolean(securityPin),
+      products: safeDatabase.products.map((product) =>
+        withAssignedHsn({ ...product, productId: product.id }),
+      ),
+    });
   } catch (error: any) {
     console.error("Error fetching database:", error);
     return NextResponse.json({ 

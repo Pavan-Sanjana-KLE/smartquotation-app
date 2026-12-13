@@ -1,10 +1,17 @@
 import type { QuotationItemForm } from "@/types";
+import { assignHsnCode } from "@/lib/hsn-codes";
 import { renderTemplate } from "@/lib/utils";
 import { MR_PRODUCT_DEFINITIONS } from "@/lib/templates/mr-product-definitions";
 
 export function buildMRTemplateItems(): QuotationItemForm[] {
   return MR_PRODUCT_DEFINITIONS.map((def) => {
-    const variableValues = { ...(def.defaultVariableValues ?? {}) };
+    const hsnCode = assignHsnCode({
+      productId: def.id,
+      name: def.name,
+      description: def.description,
+      category: def.category,
+    });
+    const variableValues = { ...(def.defaultVariableValues ?? {}), hsnCode };
     const description = renderTemplate(def.description, variableValues);
     const qty = def.defaultQty;
     const rate = def.defaultRate;
@@ -21,6 +28,7 @@ export function buildMRTemplateItems(): QuotationItemForm[] {
       rate,
       amount: qty * rate,
       productId: def.id,
+      hsnCode,
       variableValues,
       templateText: def.description,
       imageUrl: def.imagePath,

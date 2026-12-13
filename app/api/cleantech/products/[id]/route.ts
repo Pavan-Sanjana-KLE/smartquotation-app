@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { invalidateCleantechProductCache } from "@/lib/cleantech-products";
+import { assignHsnCode } from "@/lib/hsn-codes";
+import { assignKleanTechImage } from "@/lib/klean-tech-images";
 
 export async function PUT(
   request: Request,
@@ -23,8 +25,8 @@ export async function PUT(
         description,
         category,
         defaultRate: parseFloat(defaultRate.toString()),
-        hsnCode: hsnCode || "",
-        imagePath,
+        hsnCode: assignHsnCode({ hsnCode, name, description, category }),
+        imagePath: assignKleanTechImage({ imagePath, name, description, category }),
         unit
       }
     });

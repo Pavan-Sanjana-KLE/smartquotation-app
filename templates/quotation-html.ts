@@ -8,6 +8,9 @@ import path from "path";
 import { buildMRPoolSpecificationSectionHtml } from "@/components/templates/MRPoolSpecificationSection";
 import { isOverflowPool } from "@/lib/mr-pool-utils";
 import { buildMRQuotationSummaryHtml } from "@/components/templates/MRQuotationSummary";
+import { quotationItemHsn } from "@/lib/hsn-codes";
+import { quotationItemKleanTechImage } from "@/lib/klean-tech-images";
+import { resolveProductImageSrc } from "@/lib/product-image";
 
 function escapeHtml(s: string): string {
   if (!s) return "";
@@ -27,11 +30,13 @@ function imageToBase64(src: string): string {
   if (src.startsWith("data:")) return src;
 
   try {
-    const publicPath = path.join(process.cwd(), "public", src.startsWith("/") ? src.slice(1) : src);
+    const resolved = resolveProductImageSrc(src) || src;
+    const relative = resolved.startsWith("/") ? resolved.slice(1) : resolved;
+    const publicPath = path.join(process.cwd(), "public", relative);
     let filePath = publicPath;
     
     if (!fs.existsSync(filePath)) {
-      filePath = path.join(process.cwd(), src.startsWith("/") ? src.slice(1) : src);
+      filePath = path.join(process.cwd(), relative);
     }
 
     if (fs.existsSync(filePath)) {
@@ -95,9 +100,14 @@ function buildKleanTechQuotationHtml(
           <div style="font-size: 9px; line-height: 1.3; text-align: left;">${escapeHtml(itemSpecs)}</div>
         </td>
         <td style="text-align: center; border: 1px solid #000; padding: 4px 6px; page-break-inside: avoid; break-inside: avoid-page;">
-          ${item.imageUrl ? `<img src="${imageToBase64(item.imageUrl.replace(".jpg", ".png"))}" style="max-width: 80px; max-height: 80px; object-fit: contain; page-break-inside: avoid; break-inside: avoid-page;" />` : `<span style="font-size: 9px; color: #64748b;">No Image</span>`}
+          ${(() => {
+            const imageSrc = quotationItemKleanTechImage(item);
+            return imageSrc
+              ? `<img src="${imageToBase64(imageSrc.replace(".jpg", ".png"))}" style="max-width: 80px; max-height: 80px; object-fit: contain; page-break-inside: avoid; break-inside: avoid-page;" />`
+              : `<span style="font-size: 9px; color: #64748b;">No Image</span>`;
+          })()}
         </td>
-        <td style="text-align: center; border: 1px solid #000; padding: 4px 6px; font-size: 9px;">${escapeHtml((item as any).hsnCode || "N/A")}</td>
+        <td style="text-align: center; border: 1px solid #000; padding: 4px 6px; font-size: 9px;">${escapeHtml(quotationItemHsn(item))}</td>
         <td style="text-align: right; border: 1px solid #000; padding: 4px 6px; font-size: 9px;">${formatCurrencyINR(Number(item.rate))}</td>
         <td style="text-align: center; border: 1px solid #000; padding: 4px 6px; font-size: 9px;">${Number(item.qty)}</td>
         <td style="text-align: right; border: 1px solid #000; padding: 4px 6px; font-size: 9px;">${formatCurrencyINR(Number(item.amount))}</td>
@@ -427,6 +437,7 @@ export function buildQuotationHtml(
                 <td class="cen" style="vertical-align: top;">${index + 1}</td>
                 <td>
                   <div class="item-title">${escapeHtml(title)}</div>
+                  <div class="item-hsn" style="font-size: 11px; color: #334155; margin-bottom: 4px;">HSN: ${escapeHtml(quotationItemHsn(it))}</div>
                   ${formattedBody}
                 </td>
                 <td class="cen">

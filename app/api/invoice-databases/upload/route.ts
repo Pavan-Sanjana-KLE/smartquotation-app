@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { validateCatalogUpload } from "@/lib/security/upload";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function POST(req: Request) {
   try {
@@ -167,7 +168,14 @@ export async function POST(req: Request) {
       fileName: file.name,
       productsCount: products.length,
       columns: ["Product Code", "Product Name", "Description", "Unit", "Rate", "HSN Code", "GST %"],
-      products: products
+      products: products.map((p: any) => ({
+        ...p,
+        hsnCode: assignHsnCode({
+          hsnCode: p.hsnCode,
+          name: p.name,
+          description: p.description,
+        }),
+      }))
     });
   } catch (error: any) {
     console.error("Critical upload error:", error);

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function PUT(
   request: Request,
@@ -22,7 +23,7 @@ export async function PUT(
         description,
         type,
         unitPrice: parseFloat(unitPrice.toString()),
-        hsnCode: hsnCode || "",
+        hsnCode: assignHsnCode({ hsnCode, name, description, type, category: type }),
         imagePath,
       }
     });

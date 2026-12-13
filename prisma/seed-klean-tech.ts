@@ -2,6 +2,8 @@ import { PrismaClient } from "../generated-client";
 import * as XLSX from "xlsx";
 import * as path from "path";
 import * as fs from "fs";
+import { assignHsnCode } from "../lib/hsn-codes";
+import { assignKleanTechImage } from "../lib/klean-tech-images";
 
 const prisma = new PrismaClient();
 
@@ -46,19 +48,7 @@ export async function seedKleanTech() {
 
   const normalizeName = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
-  const getImagePath = (name: string) => {
-    const normalized = name.toLowerCase();
-    if (normalized.includes("b 4545") || normalized.includes("b4545")) {
-      return "templates/klean-tech/products/B4545.png";
-    }
-    if (normalized.includes("b 6050") || normalized.includes("b6050")) {
-      return "templates/klean-tech/products/B6050.png";
-    }
-    if (normalized.includes("rb 800") || normalized.includes("rb800")) {
-      return "templates/klean-tech/products/RB800.png";
-    }
-    return null;
-  };
+  const getImagePath = (name: string) => assignKleanTechImage({ name, description: name });
 
   // Process Machines
   for (let i = 0; i < machinesData.length; i++) {
@@ -84,6 +74,7 @@ export async function seedKleanTech() {
             imagePath: getImagePath(name),
             unit: "Nos",
             warranty: "N/A",
+            hsnCode: assignHsnCode({ name, description: name, category: "MACHINE" }),
           });
         }
       }
@@ -109,6 +100,7 @@ export async function seedKleanTech() {
             imagePath: getImagePath(name),
             unit: "Nos",
             warranty: "N/A",
+            hsnCode: assignHsnCode({ name, description: name, category: "MACHINE" }),
           });
         }
       }
@@ -140,6 +132,7 @@ export async function seedKleanTech() {
             imagePath: getImagePath(name),
             unit: "Nos",
             warranty: "N/A",
+            hsnCode: assignHsnCode({ name, description: name, category: "SPARE" }),
           });
         }
       }
@@ -154,9 +147,13 @@ export async function seedKleanTech() {
       description: "Scrubbing width - 800 mm\nSuction width - 1100 mm\nTheoretical area coverage - 4800 m²/hr\nWorking speed - up to 6 km/hr\nTravel speed - 6 km/hr\nPower supply - 24V, 240 V/Ah\nTotal power - 2400 W\nNumber of brushes - 2 pcs\nFresh water tank - 120 L\nDirty water tank - 120 L\nTotal weight (empty / with battery) - 272 / 490 kg",
       category: "MACHINE",
       defaultRate: 718081,
-      imagePath: "templates/klean-tech/products/rb800.png",
+      imagePath: assignKleanTechImage({
+        name: "Roots Heavy Duty RB800-Battery Operated Ride on Scrubber Drier With SIC Brush",
+        category: "MACHINE",
+      }),
       unit: "Nos",
       warranty: "N/A",
+      hsnCode: "84798999",
     },
     {
       id: "kt-spec-b6050",
@@ -164,9 +161,13 @@ export async function seedKleanTech() {
       description: "Scrubbing width - 500 mm\nSuction width - 850 mm\nTheoretical area coverage - 2000 m²/hr\nWorking speed - up to 4 km/hr\nBattery - 12/96 V/Ah\nAir flow rate - 28 L/sec\nFresh water tank - 60 L\nDirty water tank - 60 L",
       category: "MACHINE",
       defaultRate: 288546,
-      imagePath: "templates/klean-tech/products/B6050.png",
+      imagePath: assignKleanTechImage({
+        name: "Roots Heavy Duty Scrub B6050 Battery Operated Automatic Scrubber Drier with SIC Brush",
+        category: "MACHINE",
+      }),
       unit: "Nos",
       warranty: "N/A",
+      hsnCode: "84798999",
     },
     {
       id: "kt-spec-b4545",
@@ -174,9 +175,13 @@ export async function seedKleanTech() {
       description: "12V/96Ah Automatic Scrubber Drier\nWith Silicon Carbide brush\nTank capacity - 45 L each of fresh and dirty water\nBrush width - 450 mm\nTheoretical area coverage - 1800 m²/hr",
       category: "MACHINE",
       defaultRate: 234298,
-      imagePath: "templates/klean-tech/products/b4545.png",
+      imagePath: assignKleanTechImage({
+        name: "ROOTS SCRUB B4545 Battery Operated With Sic Brush",
+        category: "MACHINE",
+      }),
       unit: "Nos",
       warranty: "N/A",
+      hsnCode: "84798999",
     }
   ];
 

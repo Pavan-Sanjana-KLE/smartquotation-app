@@ -1,4 +1,5 @@
 import { formatCurrencyINR } from "../utils";
+import { assignHsnCode } from "../hsn-codes";
 
 export function generateInvoiceHtml(data: any, logoBase64?: string) {
   const logoSrc = logoBase64 ? `data:image/png;base64,${logoBase64}` : `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/templates/mr-swimming-pools/logo.png`;
@@ -286,7 +287,7 @@ export function generateInvoiceHtml(data: any, logoBase64?: string) {
         ${data.items.map((item: any, index: number) => `
           <tr>
             <td class="text-center">${index + 1}</td>
-            <td style="text-transform: uppercase; white-space: pre-wrap;">${item.description}</td>
+            <td style="text-transform: uppercase; white-space: pre-wrap;">${item.description}<div style="margin-top: 4px; font-size: 11px; font-weight: 600;">HSN: ${assignHsnCode({ hsnCode: item.hsn || item.hsnCode, name: item.description, description: item.description, productId: item.productId })}</div></td>
             <td class="text-right">${Number(item.unitPrice).toFixed(2)}</td>
             <td class="text-center">${item.qty}</td>
             <td class="text-right">${Number(item.total).toFixed(2)}</td>

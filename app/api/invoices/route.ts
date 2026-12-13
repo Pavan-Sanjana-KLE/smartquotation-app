@@ -5,6 +5,7 @@ import { recalculateInvoiceTotals } from "@/lib/security/totals";
 import { jsonError } from "@/lib/security/errors";
 import { writeAudit } from "@/lib/audit";
 import { invalidateActivityCache } from "@/lib/data/activity";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -39,8 +40,18 @@ export async function POST(req: Request) {
       .filter(Boolean)
       .join("\n");
 
+    const itemsWithHsn = (Array.isArray(items) ? items : []).map((item: Record<string, unknown>) => ({
+      ...item,
+      hsn: assignHsnCode({
+        hsnCode: String(item.hsn ?? item.hsnCode ?? ""),
+        name: String(item.description ?? ""),
+        description: String(item.description ?? ""),
+        productId: typeof item.productId === "string" ? item.productId : null,
+      }),
+    }));
+
     const totals = recalculateInvoiceTotals({
-      items: Array.isArray(items) ? items : [],
+      items: itemsWithHsn,
       cgstRate,
       sgstRate,
       roundOff,

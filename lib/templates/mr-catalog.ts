@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { assignHsnCode } from "@/lib/hsn-codes";
 import { MR_PRODUCT_DEFINITIONS } from "@/lib/templates/mr-product-definitions";
 import { createTtlCache } from "@/lib/ttl-cache";
 
@@ -60,7 +61,13 @@ export function enrichMRProduct(db: DbProduct): MRCatalogProduct {
     warranty: db.warranty,
     imagePath: db.imagePath ?? def?.imagePath ?? null,
     imageText: db.imageText ?? def?.imageText ?? null,
-    hsnCode: db.hsnCode ?? "",
+    hsnCode: assignHsnCode({
+      hsnCode: db.hsnCode,
+      name: db.name,
+      description,
+      category: db.category,
+      productId: db.id,
+    }),
     gstRate: Number(db.gstRate ?? 18),
     poolTypeFilter: def?.poolTypeFilter ?? null,
     templateVariables: def?.templateVariables?.length

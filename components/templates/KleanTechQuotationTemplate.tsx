@@ -2,6 +2,8 @@
 
 import React from "react";
 import { formatCurrencyINR } from "@/lib/utils";
+import { assignKleanTechImage } from "@/lib/klean-tech-images";
+import { resolveProductImageSrc } from "@/lib/product-image";
 import "@/styles/klean-tech-template.css";
 
 interface QuotationItem {
@@ -45,7 +47,14 @@ export default function KleanTechQuotationTemplate({ data }: Props) {
       {/* Header */}
       <div className="header">
         <div className="logo-section">
-          <img src="/templates/klean-tech/roots-logo.png" alt="ROOTS" className="logo" />
+          <img
+            src="/templates/klean-tech/roots-logo.png"
+            alt="ROOTS"
+            width={130}
+            height={92}
+            className="logo"
+            style={{ width: 130, maxWidth: "100%", height: "auto", display: "block" }}
+          />
         </div>
         
         <div className="company-details">
@@ -99,13 +108,24 @@ export default function KleanTechQuotationTemplate({ data }: Props) {
                   {specs && <span className="product-description-specs">{specs}</span>}
                 </td>
                 <td>
-                  {item.imagePath ? (
-                    <img src={item.imagePath.replace(".jpg", ".png")} alt={item.description} className="product-image" />
-                  ) : (
-                    <div style={{ textAlign: "center", color: "#999", fontSize: "10px" }}>No Image</div>
-                  )}
+                  {(() => {
+                    const imageSrc = resolveProductImageSrc(
+                      assignKleanTechImage({
+                        imagePath: item.imagePath,
+                        name: title,
+                        title,
+                        description: item.description,
+                        category: item.type,
+                      }),
+                    );
+                    return imageSrc ? (
+                      <img src={imageSrc} alt={item.description} className="product-image" />
+                    ) : (
+                      <div style={{ textAlign: "center", color: "#999", fontSize: "10px" }}>No Image</div>
+                    );
+                  })()}
                 </td>
-                <td className="numeric-cell">{item.hsnCode}</td>
+                <td className="numeric-cell">{item.hsnCode || "N/A"}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrencyINR(item.unitPrice).replace("₹", "").trim()}</td>
                 <td className="numeric-cell">{item.quantity}</td>
                 <td style={{ textAlign: "right" }}>{formatCurrencyINR(item.lineTotal).replace("₹", "").trim()}</td>

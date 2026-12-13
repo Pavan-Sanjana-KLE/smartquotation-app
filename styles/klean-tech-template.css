@@ -15,14 +15,24 @@
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 20px;
+  min-width: 0;
+}
+
+.header > * {
+  min-width: 0;
 }
 
 .logo-section {
-  flex: 0 0 20%;
+  flex: 0 0 140px;
+  width: 140px;
+  max-width: 140px;
+  overflow: hidden;
 }
 
 .logo {
-  max-width: 130px;
+  display: block;
+  width: 130px;
+  max-width: 100%;
   height: auto;
   object-fit: contain;
 }
@@ -97,8 +107,10 @@
 }
 
 .product-image {
+  width: 80px;
   max-width: 80px;
   max-height: 80px;
+  height: auto;
   display: block;
   margin: 0 auto;
   object-fit: contain;

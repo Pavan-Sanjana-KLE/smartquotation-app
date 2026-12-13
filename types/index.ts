@@ -71,6 +71,7 @@ export type QuotationItemForm = {
   imageUrl?: string | null;
   imageText?: string | null;
   productId?: string | null;
+  hsnCode?: string | null;
   variableValues?: Record<string, string>;
   isExpanded?: boolean;
   descriptionOverride?: boolean;

@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import ProductImageThumbnail from "./ProductImageThumbnail";
-import { hasProductImage } from "@/lib/product-image";
 import { fetchKleanTechCatalog, invalidateKleanTechCatalog, peekKleanTechCatalog } from "@/lib/klean-tech-catalog";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useAppAlert } from "@/components/ui/AppAlert";
@@ -207,7 +206,6 @@ export default function ProductManagerModal({ onClose }: Props) {
     if (!p.category) missing.push("Product Type");
     if (!p.defaultRate) missing.push("Unit Price");
     if (!p.hsnCode) missing.push("HSN Code");
-    if (!p.imagePath) missing.push("Product Image");
     return missing;
   };
 
@@ -351,7 +349,7 @@ export default function ProductManagerModal({ onClose }: Props) {
                       <td style={{ padding: "14px 16px" }}>
                         <ProductImageThumbnail
                           imagePath={p.imagePath}
-                          alt=""
+                          alt={p.name}
                           width={50}
                           height={50}
                         />
@@ -493,34 +491,6 @@ export default function ProductManagerModal({ onClose }: Props) {
                 placeholder="Enter HSN code"
               />
             </div>
-            <div style={{ marginBottom: "24px" }}>
-              <label style={{ display: "block", marginBottom: "8px", fontWeight: "600", fontSize: "0.85rem", color: "#475569", textTransform: "uppercase", letterSpacing: "0.05em" }}>Product Image</label>
-              <input 
-                type="file" 
-                accept="image/*" 
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    const reader = new FileReader();
-                    reader.onload = (evt) => {
-                      setAddFormData({ ...addFormData, imagePath: evt.target?.result as string });
-                    };
-                    reader.readAsDataURL(file);
-                  }
-                }}
-                style={{ width: "100%", padding: "12px", border: "1px solid #e2e8f0", borderRadius: "10px", fontSize: "0.875rem" }}
-              />
-              {hasProductImage(addFormData.imagePath) && (
-                <div style={{ marginTop: "12px" }}>
-                  <ProductImageThumbnail
-                    imagePath={addFormData.imagePath}
-                    alt=""
-                    width={120}
-                    height={120}
-                  />
-                </div>
-              )}
-            </div>
             <button 
               onClick={handleCreate}
               style={{ 
@@ -642,39 +612,6 @@ export default function ProductManagerModal({ onClose }: Props) {
                 value={editFormData.hsnCode}
                 onChange={(e) => setEditFormData({ ...editFormData, hsnCode: e.target.value })}
                 style={{ width: "100%", padding: "10px", border: "1px solid #e2e8f0", borderRadius: "8px", fontSize: "0.875rem" }}
-              />
-            </div>
-            <div style={{ marginBottom: "24px" }}>
-              <label style={{ display: "block", marginBottom: "6px", fontWeight: "600", fontSize: "0.85rem", color: "#475569", textTransform: "uppercase", letterSpacing: "0.05em" }}>Product Image</label>
-              {hasProductImage(editFormData.imagePath) && (
-                <div style={{ marginBottom: "12px", position: "relative", width: "100px", height: "100px" }}>
-                  <ProductImageThumbnail
-                    imagePath={editFormData.imagePath}
-                    alt=""
-                    width={100}
-                    height={100}
-                  />
-                  <button 
-                    onClick={() => setEditFormData({ ...editFormData, imagePath: "" })}
-                    style={{ position: "absolute", top: "-5px", right: "-5px", background: "#ef4444", color: "white", border: "none", borderRadius: "50%", width: "20px", height: "20px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px" }}
-                  >
-                    ×
-                  </button>
-                </div>
-              )}
-              <input 
-                type="file" 
-                accept="image/*" 
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = (evt) => {
-                    setEditFormData({ ...editFormData, imagePath: evt.target?.result as string });
-                  };
-                  reader.readAsDataURL(file);
-                }}
-                style={{ fontSize: "0.875rem" }}
               />
             </div>
             <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>

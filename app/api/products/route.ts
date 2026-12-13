@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { NextResponse } from "next/server";
+import { assignHsnCode, withAssignedHsn } from "@/lib/hsn-codes";
+import { assignKleanTechImage, isKleanTechCatalogProduct } from "@/lib/klean-tech-images";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -31,7 +33,13 @@ export async function GET(req: Request) {
           imagePath: p.imagePath,
           imageText: p.imageText,
           sectionCode: p.sectionCode,
-          hsnCode: p.hsnCode,
+          hsnCode: assignHsnCode({
+            hsnCode: p.hsnCode,
+            name: p.name,
+            description: p.description,
+            category: p.category,
+            productId: p.id,
+          }),
           gstRate: p.gstRate,
         })),
       );
@@ -109,7 +117,20 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ 
       products: products.map(p => ({
-        ...p,
+        ...withAssignedHsn({
+          ...p,
+          productId: p.id,
+        }),
+        imagePath: isKleanTechCatalogProduct(p)
+          ? assignKleanTechImage({
+              imagePath: p.imagePath,
+              name: p.name,
+              description: p.description,
+              category: p.category,
+              productId: p.id,
+              id: p.id,
+            })
+          : p.imagePath,
         unitPrice: Number(p.defaultRate), // Compatibility with InvoiceCatalogManager
         type: p.category // Compatibility with InvoiceCatalogManager
       })), 
@@ -139,8 +160,10 @@ export async function POST(req: Request) {
         defaultRate: parseFloat(defaultRate.toString()),
         unit: unit || "Nos",
         warranty: warranty || "",
-        hsnCode: hsnCode || "",
-        imagePath,
+        hsnCode: assignHsnCode({ hsnCode, name, description, category }),
+        imagePath: isKleanTechCatalogProduct({ category })
+          ? assignKleanTechImage({ imagePath, name, description, category })
+          : imagePath,
         databaseId,
       }
     });

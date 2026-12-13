@@ -1,11 +1,22 @@
 import { prisma } from "@/lib/prisma";
+import { withQuotationItemHsn } from "@/lib/hsn-codes";
+import { isKleanTechQuotation, withQuotationItemKleanTechImage } from "@/lib/klean-tech-images";
 import type { QuotationWithRelations } from "@/types";
 
 export async function getQuotationById(id: string): Promise<QuotationWithRelations | null> {
-  return prisma.quotation.findFirst({
+  const quote = await prisma.quotation.findFirst({
     where: { id, deletedAt: null },
     include: { customer: true, items: { orderBy: [{ section: "asc" }, { serialNo: "asc" }] } },
   });
+  if (!quote) return null;
+  const kleanTech = isKleanTechQuotation(quote);
+  return {
+    ...quote,
+    items: quote.items.map((item) => {
+      const withHsn = withQuotationItemHsn(item as unknown as Record<string, unknown>);
+      return kleanTech ? withQuotationItemKleanTechImage(withHsn) : withHsn;
+    }),
+  } as unknown as QuotationWithRelations;
 }
 
 export async function listQuotations(filters: {

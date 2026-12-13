@@ -7,6 +7,8 @@ import { recalculateQuotationTotals } from "@/lib/security/totals";
 import { jsonError } from "@/lib/security/errors";
 import { writeAudit } from "@/lib/audit";
 import { invalidateActivityCache } from "@/lib/data/activity";
+import { withQuotationItemHsn } from "@/lib/hsn-codes";
+import { isKleanTechQuotation, withQuotationItemKleanTechImage } from "@/lib/klean-tech-images";
 
 export async function GET(
   _req: Request,
@@ -48,10 +50,20 @@ export async function PUT(
   const validProductIds = new Set(validProducts.map(p => p.id));
 
   const totals = recalculateQuotationTotals(data.items as Array<Record<string, unknown>>, data.gstPercent);
-  const sanitizedItems = totals.items.map((item) => ({
-    ...item,
-    productId: item.productId && validProductIds.has(String(item.productId)) ? String(item.productId) : null
-  }));
+  const kleanTech = isKleanTechQuotation({
+    ...data,
+    quoteNumber: data.quoteNumber,
+  });
+  const sanitizedItems = totals.items.map((item) => {
+    const productId = typeof (item as { productId?: unknown }).productId === "string"
+      ? String((item as { productId?: unknown }).productId)
+      : null;
+    const withHsn = withQuotationItemHsn({
+      ...item,
+      productId: productId && validProductIds.has(productId) ? productId : null,
+    });
+    return kleanTech ? withQuotationItemKleanTechImage(withHsn) : withHsn;
+  });
 
   try {
     // 1. Update the quotation and customer in a transaction

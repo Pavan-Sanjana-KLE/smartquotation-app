@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { assignHsnCode } from "@/lib/hsn-codes";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -21,7 +22,19 @@ export async function GET(request: Request) {
 
     const total = await prisma.invoiceProduct.count();
 
-    return NextResponse.json({ products, total });
+    return NextResponse.json({
+      products: products.map((p) => ({
+        ...p,
+        hsnCode: assignHsnCode({
+          hsnCode: p.hsnCode,
+          name: p.name,
+          description: p.description,
+          type: p.type,
+          category: p.type,
+        }),
+      })),
+      total,
+    });
   } catch (error: any) {
     console.error("GET invoice products failed:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -45,7 +58,13 @@ export async function POST(request: Request) {
           description: p.description,
           type: p.type,
           unitPrice: parseFloat(p.unitPrice.toString()),
-          hsnCode: p.hsnCode || "",
+          hsnCode: assignHsnCode({
+            hsnCode: p.hsnCode,
+            name: p.name,
+            description: p.description,
+            type: p.type,
+            category: p.type,
+          }),
           imagePath: p.imagePath,
         }))
       });
@@ -64,7 +83,7 @@ export async function POST(request: Request) {
           description,
           type,
           unitPrice: parseFloat(unitPrice.toString()),
-          hsnCode: hsnCode || "",
+          hsnCode: assignHsnCode({ hsnCode, name, description, type, category: type }),
           imagePath,
         }
       });
