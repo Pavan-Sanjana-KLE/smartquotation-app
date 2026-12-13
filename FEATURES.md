@@ -24,12 +24,19 @@ This document provides a comprehensive overview of the **SmartQuotation** projec
 ### 4. Master Data Management
 * **Customer Database**: Maintain a registry of customers including their names, addresses, and contact details.
 * **Product Catalog**: Manage a master list of products/services with default rates, categories, unit types, and warranty periods.
-* **Company Settings**: Dynamically update company branding, including the company name, logo, signature, GSTIN, default GST rate, and standard terms & conditions.
+* **Fixed company identity**: GSTIN, address, contact details, and standard terms stay on the quotation and invoice templates used by the owner.
 
 ### 5. Security & Authentication
-* **Role-Based Access**: Supports `ADMIN` and `USER` roles.
-* **Secure Sessions**: Utilizes encrypted, cookie-based session management (`iron-session`).
-* **Password Hashing**: Securely hashes user credentials using `bcryptjs`.
+* **Database login**: Username/email authentication against hashed passwords. The old `admin` / `admin` login is removed.
+* **Team access**: Owner plus optional staff accounts. Google sign-in is limited to allowlisted company emails.
+* **Audit logging**: Login, logout, password changes, and document saves are stored and written as structured logs.
+* **Secure Sessions**: Encrypted httpOnly cookies via `iron-session`, 8-hour lifetime, `Secure` in production.
+* **Password Hashing**: bcrypt hashes, password-strength rules, and a forced change on first login.
+* **Lockout and rate limiting**: Repeated failed logins lock the account and are limited per IP.
+* **API protection**: Unauthenticated API requests return 401. Cross-origin writes are rejected.
+* **Server-side totals**: Quotation and invoice money fields are recalculated on the server.
+* **Upload hardening**: Session required, size/type checks, and file-signature validation.
+* **Production guards**: `/dev` routes disabled in production, security headers enabled.
 
 ---
 

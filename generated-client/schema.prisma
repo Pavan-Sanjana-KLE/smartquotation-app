@@ -9,14 +9,38 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String?
-  googleId     String?  @unique
-  name         String?
-  role         UserRole @default(ADMIN)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                 String     @id @default(cuid())
+  username           String     @unique @default("admin")
+  email              String     @unique
+  passwordHash       String?
+  googleId           String?    @unique
+  name               String?
+  role               UserRole   @default(ADMIN)
+  isActive           Boolean    @default(true)
+  failedLoginCount   Int        @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  mustChangePassword Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  auditLogs          AuditLog[]
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  username  String?
+  action    String
+  entity    String?
+  entityId  String?
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([userId])
 }
 
 model Customer {
@@ -31,31 +55,36 @@ model Customer {
 }
 
 model Product {
-  id          String           @id @default(cuid())
-  name        String
-  description String           @default("")
-  category    String           @default("General")
-  sectionCode String           @default("A")
-  defaultRate Decimal          @db.Decimal(14, 2)
-  unit        String           @default("Nos")
-  warranty    String           @default("")
-  imagePath   String?
-  imageText   String?
-  sortOrder   Int              @default(0)
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  hsnCode     String?          @default("")
-  databaseId  String?
-  gstRate     Decimal?         @db.Decimal(5, 2)
-  productCode String?
-  database    ProductDatabase? @relation(fields: [databaseId], references: [id])
-  items       QuotationItem[]
+  id           String           @id @default(cuid())
+  name         String
+  description  String           @default("")
+  category     String           @default("General")
+  sectionCode  String           @default("A")
+  defaultRate  Decimal          @db.Decimal(14, 2)
+  unit         String           @default("Nos")
+  warranty     String           @default("")
+  imagePath    String?
+  imageText    String?
+  templateText String?
+  companyType  CompanyType?     @default(MR_SWIMMING_POOLS)
+  module       String           @default("QUOTATION")
+  sortOrder    Int              @default(0)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  hsnCode      String?          @default("")
+  databaseId   String?
+  gstRate      Decimal?         @db.Decimal(5, 2)
+  productCode  String?
+  database     ProductDatabase? @relation(fields: [databaseId], references: [id])
+  items        QuotationItem[]
 
   @@index([name])
   @@index([category])
   @@index([sectionCode])
   @@index([databaseId])
   @@index([createdAt])
+  @@index([module])
+  @@index([companyType])
 }
 
 model CompanySettings {
@@ -180,14 +209,15 @@ model Invoice {
 }
 
 model ProductDatabase {
-  id          String    @id @default(cuid())
+  id          String      @id @default(cuid())
   name        String
   module      String
+  companyType CompanyType @default(MR_SWIMMING_POOLS)
   sourceFile  String?
-  isActive    Boolean   @default(false)
+  isActive    Boolean     @default(false)
   securityPin String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
   products    Product[]
 
   @@index([module])

@@ -45,7 +45,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { name, products, sourceFile, module = "MR_INVOICE" } = await req.json();
+    const { name, products, sourceFile, module = "MR_INVOICE", securityPin } = await req.json();
+    const { hashPin } = await import("@/lib/security/pin");
 
     // Deactivate all others in this module
     await prisma.productDatabase.updateMany({
@@ -60,6 +61,9 @@ export async function POST(req: Request) {
         module,
         sourceFile,
         isActive: true,
+        securityPin: typeof securityPin === "string" && securityPin.trim()
+          ? await hashPin(securityPin.trim())
+          : null,
         products: {
           create: products.map((p: any) => ({
             name: p.name,
@@ -75,7 +79,8 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json(database);
+    const { securityPin: storedPin, ...safeDatabase } = database;
+    return NextResponse.json({ ...safeDatabase, hasPin: Boolean(storedPin) });
   } catch (error: any) {
     console.error("Error creating database:", error);
     return NextResponse.json({ 

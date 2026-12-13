@@ -36,10 +36,31 @@ export async function listQuotations(filters: {
 
   const results = await prisma.quotation.findMany({
     where,
-    include: { customer: true },
+    select: {
+      id: true,
+      quoteNumber: true,
+      title: true,
+      date: true,
+      grandTotal: true,
+      isDraft: true,
+      projectSpecifications: true,
+      customer: { select: { name: true } },
+    },
     orderBy: { createdAt: "desc" },
   });
   return results;
+}
+
+export async function quotationNumberExists(quoteNumber: string, excludeId?: string) {
+  const existing = await prisma.quotation.findFirst({
+    where: {
+      deletedAt: null,
+      quoteNumber,
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+  return Boolean(existing);
 }
 
 export async function dashboardStats() {

@@ -18,7 +18,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         },
       },
     });
-    return NextResponse.json(database);
+    if (!database) {
+      return NextResponse.json({ error: "Database not found" }, { status: 404 });
+    }
+    const { securityPin, ...safeDatabase } = database;
+    return NextResponse.json({ ...safeDatabase, hasPin: Boolean(securityPin) });
   } catch (error: any) {
     console.error("Error fetching database:", error);
     return NextResponse.json({ 

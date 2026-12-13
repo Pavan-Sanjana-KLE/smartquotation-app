@@ -6,11 +6,16 @@ import { QuotationTypeCard } from "@/components/QuotationTypeCard";
 import RecentActivity from "@/components/RecentActivity";
 import { LayoutGrid } from "lucide-react";
 import TimeBasedGreeting from "@/components/dashboard/TimeBasedGreeting";
+import { fetchCatalogProducts } from "@/lib/catalog-cache";
+import { fetchKleanTechCatalog } from "@/lib/klean-tech-catalog";
 
 export default function QuotationTypesPage() {
   useEffect(() => {
     void import("@/components/wizard/MRSwimmingPoolsWizard");
     void import("@/components/wizard/KleanTechWizard");
+    void import("@/components/invoice/InvoiceWizard");
+    void fetchCatalogProducts("MR_SWIMMING_POOLS").catch(() => undefined);
+    void fetchKleanTechCatalog().catch(() => undefined);
   }, []);
 
   return (

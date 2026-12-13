@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { recalculateInvoiceTotals } from "@/lib/security/totals";
+import { jsonError } from "@/lib/security/errors";
+import { writeAudit } from "@/lib/audit";
+import { invalidateActivityCache } from "@/lib/data/activity";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -21,14 +25,9 @@ export async function POST(req: Request) {
       customerGST,
       customerMobile,
       items,
-      subTotal,
       cgstRate,
       sgstRate,
-      cgstAmount,
-      sgstAmount,
       roundOff,
-      grandTotal,
-      amountInWords,
       bankDetails,
       sectionHeadings,
       customSections,
@@ -40,6 +39,13 @@ export async function POST(req: Request) {
       .filter(Boolean)
       .join("\n");
 
+    const totals = recalculateInvoiceTotals({
+      items: Array.isArray(items) ? items : [],
+      cgstRate,
+      sgstRate,
+      roundOff,
+    });
+
     const invoice = await prisma.invoice.upsert({
       where: { invoiceNumber: invoiceNumber.toString() },
       update: {
@@ -48,19 +54,19 @@ export async function POST(req: Request) {
         customerAddress: fullAddress || "",
         customerGST: customerGST || "",
         customerMobile: customerMobile || "",
-        items: items || [],
-        subTotal: Number(subTotal || 0),
-        cgstPercent: Number(cgstRate || 9),
-        sgstPercent: Number(sgstRate || 9),
-        cgstAmount: Number(cgstAmount || 0),
-        sgstAmount: Number(sgstAmount || 0),
-        roundOff: Number(roundOff || 0),
-        grandTotal: Number(grandTotal || 0),
-        amountInWords: amountInWords || "",
+        items: totals.items,
+        subTotal: totals.subTotal,
+        cgstPercent: totals.cgstPercent,
+        sgstPercent: totals.sgstPercent,
+        cgstAmount: totals.cgstAmount,
+        sgstAmount: totals.sgstAmount,
+        roundOff: totals.roundOff,
+        grandTotal: totals.grandTotal,
+        amountInWords: totals.amountInWords,
         bankDetails: bankDetails || {},
         sectionHeadings: sectionHeadings || {},
         customSections: customSections || [],
-        // pdfMode: pdfMode || "STANDARD",
+        pdfMode: pdfMode || "STANDARD",
         isDraft: !!isDraft,
       },
       create: {
@@ -70,31 +76,37 @@ export async function POST(req: Request) {
         customerAddress: fullAddress || "",
         customerGST: customerGST || "",
         customerMobile: customerMobile || "",
-        items: items || [],
-        subTotal: Number(subTotal || 0),
-        cgstPercent: Number(cgstRate || 9),
-        sgstPercent: Number(sgstRate || 9),
-        cgstAmount: Number(cgstAmount || 0),
-        sgstAmount: Number(sgstAmount || 0),
-        roundOff: Number(roundOff || 0),
-        grandTotal: Number(grandTotal || 0),
-        amountInWords: amountInWords || "",
+        items: totals.items,
+        subTotal: totals.subTotal,
+        cgstPercent: totals.cgstPercent,
+        sgstPercent: totals.sgstPercent,
+        cgstAmount: totals.cgstAmount,
+        sgstAmount: totals.sgstAmount,
+        roundOff: totals.roundOff,
+        grandTotal: totals.grandTotal,
+        amountInWords: totals.amountInWords,
         bankDetails: bankDetails || {},
         sectionHeadings: sectionHeadings || {},
         customSections: customSections || [],
-        // pdfMode: pdfMode || "STANDARD",
+        pdfMode: pdfMode || "STANDARD",
         isDraft: !!isDraft,
       },
     });
 
+    invalidateActivityCache();
+    await writeAudit({
+      request: req,
+      userId: session.userId,
+      username: session.username,
+      action: "invoice.saved",
+      entity: "invoice",
+      entityId: invoice.id,
+      detail: invoice.invoiceNumber,
+    });
+
     return NextResponse.json(invoice);
-  } catch (error: any) {
-    console.error("Error creating/updating invoice:", error);
-    return NextResponse.json({ 
-      error: "Internal Server Error", 
-      details: error.message,
-      prismaError: error.code
-    }, { status: 500 });
+  } catch (error: unknown) {
+    return jsonError(error, "Could not save invoice");
   }
 }
 

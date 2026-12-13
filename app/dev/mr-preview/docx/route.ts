@@ -1,3 +1,4 @@
+import { assertDevRouteEnabled } from "@/lib/security/dev-guard";
 import { quotationToDocxBuffer } from "@/lib/generate-docx";
 import { getSampleCompanySettings, loadMrQuotationSample } from "@/lib/sample-mr-quotation";
 
@@ -6,6 +7,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(req: Request) {
+  const blocked = assertDevRouteEnabled();
+  if (blocked) return blocked;
   const url = new URL(req.url);
   const sample = url.searchParams.get("sample");
   const quote = loadMrQuotationSample(sample);

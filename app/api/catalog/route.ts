@@ -5,8 +5,14 @@ import {
   fetchMRCatalogProducts,
   getMRCatalogProductsFromDefinitions,
 } from "@/lib/templates/mr-catalog";
+import { getAuthenticatedSession } from "@/lib/security/auth";
 
 export async function GET(request: Request) {
+  const session = await getAuthenticatedSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const companyType = searchParams.get("companyType") as CompanyType;
   const query = searchParams.get("query") || "";

@@ -1,4 +1,4 @@
-import { PrismaClient } from "../generated/prisma-client";
+import { PrismaClient } from "../generated-client";
 import fs from "fs";
 import path from "path";
 

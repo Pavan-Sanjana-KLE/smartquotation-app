@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { getQuotationById } from "@/lib/data/quotations";
 import { convertToWordsINR } from "@/lib/utils";
+import { recalculateQuotationTotals } from "@/lib/security/totals";
+import { jsonError } from "@/lib/security/errors";
+import { writeAudit } from "@/lib/audit";
+import { invalidateActivityCache } from "@/lib/data/activity";
 
 export async function GET(
   _req: Request,
@@ -43,9 +47,10 @@ export async function PUT(
   });
   const validProductIds = new Set(validProducts.map(p => p.id));
 
-  const sanitizedItems = data.items.map((item: any) => ({
+  const totals = recalculateQuotationTotals(data.items as Array<Record<string, unknown>>, data.gstPercent);
+  const sanitizedItems = totals.items.map((item) => ({
     ...item,
-    productId: item.productId && validProductIds.has(item.productId) ? item.productId : null
+    productId: item.productId && validProductIds.has(String(item.productId)) ? String(item.productId) : null
   }));
 
   try {
@@ -59,15 +64,7 @@ export async function PUT(
 
       if (!current) throw new Error("Quotation not found");
 
-      const subtotal = Number(data.subtotal) || sanitizedItems.reduce(
-        (sum: number, item: { amount: number }) => sum + Number(item.amount || 0),
-        0,
-      );
-      const gstPercent = Number(data.gstPercent) || 18;
-      const gstAmount = data.grandTotal != null
-        ? Number(data.grandTotal) - subtotal
-        : (subtotal * gstPercent) / 100;
-      const grandTotal = Number(data.grandTotal) || subtotal + gstAmount;
+      const { subtotal, gstPercent, gstAmount, grandTotal } = totals;
 
       // Update Customer
       await tx.customer.update({
@@ -135,10 +132,19 @@ export async function PUT(
       return quote;
     });
 
+    invalidateActivityCache();
+    await writeAudit({
+      request: req,
+      userId: session.userId,
+      username: session.username,
+      action: "quotation.updated",
+      entity: "quotation",
+      entityId: updatedQuote.id,
+    });
+
     return NextResponse.json({ success: true, id: updatedQuote.id });
-  } catch (error: any) {
-    console.error("Update error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return jsonError(error, "Could not update quotation");
   }
 }
 
@@ -158,6 +164,16 @@ export async function DELETE(
     await prisma.quotation.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+
+    invalidateActivityCache();
+    await writeAudit({
+      request: _req,
+      userId: session.userId,
+      username: session.username,
+      action: "quotation.deleted",
+      entity: "quotation",
+      entityId: id,
     });
 
     return NextResponse.json({ success: true });

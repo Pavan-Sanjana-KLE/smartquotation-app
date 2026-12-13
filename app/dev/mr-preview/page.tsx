@@ -1,3 +1,4 @@
+import { assertDevPageEnabled } from "@/lib/security/dev-guard";
 import { buildQuotationHtml } from "@/templates/quotation-html";
 import {
   getSampleCompanySettings,
@@ -14,6 +15,7 @@ export default async function MRPreviewPage({
 }: {
   searchParams: Promise<{ sample?: string }>;
 }) {
+  assertDevPageEnabled();
   const params = await searchParams;
   const selectedSample = resolveMrQuotationSample(params.sample);
   const samples = listMrQuotationSamples();

@@ -1,26 +1,112 @@
 import "dotenv/config";
-import { PrismaClient } from "../generated/prisma-client";
-import bcrypt from "bcryptjs";
+import { PrismaClient, type UserRole } from "../generated-client";
+import { hashPassword } from "../lib/security/password";
 import { seedProducts } from "./seed-products";
 
 const prisma = new PrismaClient();
 
-// We now use seed-products.ts for this
+async function upsertUser(input: {
+  username: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  password: string;
+  mustChangePassword: boolean;
+  resetPassword: boolean;
+}) {
+  const existing = await prisma.user.findFirst({
+    where: {
+      OR: [{ username: input.username }, { email: input.email }],
+    },
+  });
+  const passwordHash = await hashPassword(input.password);
+
+  if (!existing) {
+    await prisma.user.create({
+      data: {
+        username: input.username,
+        email: input.email,
+        name: input.name,
+        role: input.role,
+        passwordHash,
+        mustChangePassword: input.mustChangePassword,
+        isActive: true,
+      },
+    });
+    return;
+  }
+
+  await prisma.user.update({
+    where: { id: existing.id },
+    data: {
+      username: existing.username || input.username,
+      name: existing.name || input.name,
+      role: input.role,
+      isActive: true,
+      ...(input.resetPassword
+        ? {
+            passwordHash,
+            mustChangePassword: input.mustChangePassword,
+            failedLoginCount: 0,
+            lockedUntil: null,
+          }
+        : {}),
+    },
+  });
+}
 
 async function main() {
-  const adminEmail = "admin@smartquotation.local";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe!Smart2026";
-  const hash = await bcrypt.hash(adminPassword, 12);
+  const resetPassword = process.env.SEED_RESET_PASSWORD === "true";
+  const ownerPassword = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe!Smart2026";
+  const demoPassword = process.env.SEED_DEMO_PASSWORD ?? "Demo!Smart2026";
+  const employeePassword = process.env.SEED_EMPLOYEE_PASSWORD ?? "Staff!Smart2026";
+  const seedDemo = process.env.SEED_DEMO_USER === "true" || process.env.NODE_ENV !== "production";
 
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    create: {
-      email: adminEmail,
-      passwordHash: hash,
-      role: "ADMIN",
-    },
-    update: { passwordHash: hash },
+  await upsertUser({
+    username: "admin",
+    email: process.env.SEED_OWNER_EMAIL ?? "admin@smartquotation.local",
+    name: "Business Owner",
+    role: "ADMIN",
+    password: ownerPassword,
+    mustChangePassword: true,
+    resetPassword,
   });
+
+  if (process.env.SEED_EMPLOYEE1_EMAIL) {
+    await upsertUser({
+      username: process.env.SEED_EMPLOYEE1_USERNAME ?? "staff1",
+      email: process.env.SEED_EMPLOYEE1_EMAIL,
+      name: process.env.SEED_EMPLOYEE1_NAME ?? "Staff 1",
+      role: "USER",
+      password: employeePassword,
+      mustChangePassword: true,
+      resetPassword,
+    });
+  }
+
+  if (process.env.SEED_EMPLOYEE2_EMAIL) {
+    await upsertUser({
+      username: process.env.SEED_EMPLOYEE2_USERNAME ?? "staff2",
+      email: process.env.SEED_EMPLOYEE2_EMAIL,
+      name: process.env.SEED_EMPLOYEE2_NAME ?? "Staff 2",
+      role: "USER",
+      password: employeePassword,
+      mustChangePassword: true,
+      resetPassword,
+    });
+  }
+
+  if (seedDemo) {
+    await upsertUser({
+      username: "demo",
+      email: "demo@smartquotation.local",
+      name: "Interview Demo",
+      role: "USER",
+      password: demoPassword,
+      mustChangePassword: false,
+      resetPassword,
+    });
+  }
 
   if ((await prisma.companySettings.count()) === 0) {
     await prisma.companySettings.create({
@@ -39,17 +125,23 @@ async function main() {
     });
   }
 
-  // Seed new product master
   await seedProducts();
 
-  // Seed Klean Tech products
   const { seedKleanTech } = require("./seed-klean-tech");
   await seedKleanTech();
 
   const { seedMrQuotations } = require("./seed-mr-quotations");
   await seedMrQuotations();
 
-  console.log("Seed complete. Admin login:", adminEmail, "Password:", adminPassword);
+  if (process.env.NODE_ENV !== "production") {
+    console.log("Seed complete.");
+    console.log("Owner username: admin");
+    if (seedDemo) console.log("Interview demo username: demo");
+    console.log("Passwords come from SEED_* env vars or the documented defaults.");
+    console.log("Owner and staff must change temporary passwords after first login.");
+  } else {
+    console.log("Seed complete.");
+  }
 }
 
 main()

@@ -37,7 +37,7 @@ export default function InvoiceHistory() {
   }, [searchTerm]);
 
   const fetchInvoices = async () => {
-    setIsLoading(true);
+    if (invoices.length === 0) setIsLoading(true);
     try {
       const response = await fetch(`/api/invoices?search=${encodeURIComponent(searchQuery)}`);
       const data = await response.json();

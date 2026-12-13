@@ -102,13 +102,14 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
       if (!formData.referenceNumber) return;
       setIsCheckingDuplicate(true);
       try {
-        const res = await fetch(`/api/quotations?search=${encodeURIComponent(formData.referenceNumber)}`);
+        const params = new URLSearchParams({
+          exists: "1",
+          search: formData.referenceNumber,
+        });
+        if (quoteId) params.set("excludeId", quoteId);
+        const res = await fetch(`/api/quotations?${params.toString()}`);
         const data = await res.json();
-        const duplicate = Array.isArray(data) && data.some(
-          (q: { id: string; quoteNumber: string }) =>
-            q.quoteNumber === formData.referenceNumber && q.id !== quoteId,
-        );
-        setIsDuplicateReference(duplicate);
+        setIsDuplicateReference(Boolean(data?.exists));
       } catch (e) {
         console.error("Failed to check duplicate", e);
       } finally {
@@ -116,7 +117,7 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
       }
     };
 
-    const timer = setTimeout(checkDuplicate, 500);
+    const timer = setTimeout(checkDuplicate, 250);
     return () => clearTimeout(timer);
   }, [formData.referenceNumber, quoteId]);
 
@@ -268,6 +269,7 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
   };
 
   const handleSubmit = async (isDraft = false) => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     
     const mappedData = {
@@ -738,8 +740,15 @@ export default function KleanTechWizard({ id, mode = "edit" }: Props) {
             </div>
 
             <div style={{ marginTop: "24px", display: "flex", gap: "12px", justifyContent: "flex-end" }}>
-              <button className="btn btn-primary" style={{ background: "linear-gradient(135deg, #059669 0%, #10b981 100%)" }} onClick={() => handleSubmit(false)}>Save & Generate</button>
-              <button className="btn btn-secondary" onClick={() => setStep(4)}>Edit Details</button>
+              <button
+                className="btn btn-primary"
+                style={{ background: "linear-gradient(135deg, #059669 0%, #10b981 100%)", opacity: isSubmitting ? 0.7 : 1 }}
+                onClick={() => handleSubmit(false)}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Saving…" : "Save & Generate"}
+              </button>
+              <button className="btn btn-secondary" onClick={() => setStep(4)} disabled={isSubmitting}>Edit Details</button>
             </div>
           </div>
         )}

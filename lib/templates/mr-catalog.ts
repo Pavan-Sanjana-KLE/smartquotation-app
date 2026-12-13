@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { MR_PRODUCT_DEFINITIONS } from "@/lib/templates/mr-product-definitions";
+import { createTtlCache } from "@/lib/ttl-cache";
 
 const DEF_BY_ID = new Map(MR_PRODUCT_DEFINITIONS.map((d) => [d.id, d]));
 
@@ -69,6 +70,35 @@ export function enrichMRProduct(db: DbProduct): MRCatalogProduct {
   };
 }
 
+const mrCatalogCache = createTtlCache<DbProduct[]>(60_000);
+
+export function invalidateMRCatalogCache() {
+  mrCatalogCache.clear();
+}
+
+async function loadMRCatalogRows(): Promise<DbProduct[]> {
+  return mrCatalogCache.wrap(async () => {
+    return prisma.product.findMany({
+      where: { id: { startsWith: "seed-temp-prod" } },
+      orderBy: [{ sectionCode: "asc" }, { sortOrder: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        category: true,
+        sectionCode: true,
+        defaultRate: true,
+        unit: true,
+        warranty: true,
+        imagePath: true,
+        imageText: true,
+        hsnCode: true,
+        gstRate: true,
+      },
+    });
+  });
+}
+
 /** All MR template products from the database (full catalog for any pool type). */
 export async function fetchMRCatalogProducts(options?: {
   query?: string;
@@ -76,11 +106,7 @@ export async function fetchMRCatalogProducts(options?: {
 }): Promise<MRCatalogProduct[]> {
   const query = (options?.query ?? "").toLowerCase();
   const category = options?.category ?? "";
-
-  const rows = await prisma.product.findMany({
-    where: { id: { startsWith: "seed-temp-prod" } },
-    orderBy: [{ sectionCode: "asc" }, { sortOrder: "asc" }],
-  });
+  const rows = await loadMRCatalogRows();
 
   return rows
     .map(enrichMRProduct)

@@ -79,13 +79,3 @@ export const productSchema = z.object({
   warranty: z.string().default(""),
 });
 
-export const companySettingsSchema = z.object({
-  companyName: z.string().min(1),
-  address: z.string().default(""),
-  gstin: z.string().default(""),
-  phones: z.string().default(""),
-  email: z.string().default(""),
-  defaultGstRate: z.coerce.number().min(0).max(100),
-  terms: z.string().default(""),
-  paymentTerms: z.string().default(""),
-});

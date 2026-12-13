@@ -1,24 +1,34 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, LogOut, ChevronLeft } from "lucide-react";
+import { Search, LogOut, ChevronLeft, Settings } from "lucide-react";
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const [searchFocused, setSearchFocused] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    router.prefetch("/settings");
+    router.prefetch("/quotation-types");
+    router.prefetch("/login");
+  }, [router]);
 
   // Don't show navbar on login page
   if (pathname === "/login") return null;
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      router.push("/login");
+      router.replace("/login");
     } catch (e) {
       console.error("Logout failed", e);
+      setLoggingOut(false);
     }
   };
 
@@ -110,9 +120,22 @@ export default function Navbar() {
           )}
 
           <div style={{ display: "flex", alignItems: "center", gap: "12px", marginLeft: "8px", paddingLeft: "16px", borderLeft: "1px solid var(--border-subtle)" }}>
-            <button onClick={handleLogout} className="logout-button" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <button
+              onClick={() => router.push("/settings")}
+              className="logout-button"
+              style={{ display: "flex", alignItems: "center", gap: "8px" }}
+            >
+              <Settings size={16} />
+              <span>Password</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="logout-button"
+              style={{ display: "flex", alignItems: "center", gap: "8px", opacity: loggingOut ? 0.7 : 1 }}
+            >
               <LogOut size={16} />
-              <span>Logout</span>
+              <span>{loggingOut ? "Signing out…" : "Logout"}</span>
             </button>
           </div>
         </div>

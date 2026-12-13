@@ -1,3 +1,3 @@
 {
-  "buildCommand": "rm -rf app/dev && npm run build"
+  "buildCommand": "npx prisma generate && npx next build"
 }

@@ -1,32 +1,38 @@
 import { getIronSession, type IronSession, type SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
+import { getSessionSecret, SESSION_MAX_AGE_SECONDS } from "@/lib/security/config";
 
 export type SessionData = {
+  userId?: string;
   username?: string;
+  email?: string;
+  role?: string;
+  mustChangePassword?: boolean;
+  hasPassword?: boolean;
+  googleLinked?: boolean;
   isLoggedIn: boolean;
 };
 
 export const sessionOptions: SessionOptions = {
-  password: process.env.SESSION_SECRET ?? "dev-only-unsafe-change-me-in-production-use-32-chars",
+  password: getSessionSecret(),
   cookieName: "smartquotation_session",
   cookieOptions: {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    maxAge: 60 * 60 * 24 * 14,
+    sameSite: "lax",
+    maxAge: SESSION_MAX_AGE_SECONDS,
     path: "/",
   },
 };
 
 export async function getSession(): Promise<IronSession<SessionData>> {
-  const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
-  return session;
+  return getIronSession<SessionData>(await cookies(), sessionOptions);
 }
 
-export async function requireUser(): Promise<{ username: string }> {
+export async function requireUser(): Promise<{ userId: string; username: string }> {
   const session = await getSession();
-  if (!session.isLoggedIn || !session.username) {
+  if (!session.isLoggedIn || !session.username || !session.userId) {
     throw new Error("Unauthorized");
   }
-  return { username: session.username };
+  return { userId: session.userId, username: session.username };
 }

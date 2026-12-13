@@ -89,6 +89,9 @@ function ActivityRow({ item, onNavigate }: { item: ActivityItem; onNavigate: (hr
   );
 }
 
+const activityCache = new Map<string, { at: number; items: ActivityItem[] }>();
+const ACTIVITY_TTL_MS = 20_000;
+
 export default function RecentActivity({
   limit = 8,
   filter = "all",
@@ -104,12 +107,21 @@ export default function RecentActivity({
 
   useEffect(() => {
     let cancelled = false;
+    const cacheKey = `${filter}:${limit}`;
+    const cached = activityCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < ACTIVITY_TTL_MS) {
+      setActivities(cached.items);
+      setLoading(false);
+    }
+
     fetchRecentActivities(limit, filter)
       .then((items) => {
-        if (!cancelled) setActivities(items);
+        if (cancelled) return;
+        activityCache.set(cacheKey, { at: Date.now(), items });
+        setActivities(items);
       })
       .catch(() => {
-        if (!cancelled) setActivities([]);
+        if (!cancelled && !cached) setActivities([]);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

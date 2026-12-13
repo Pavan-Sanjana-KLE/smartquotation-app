@@ -17,7 +17,7 @@ export default function HistoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
 
   const fetchQuotations = async () => {
-    setLoading(true);
+    if (quotations.length === 0) setLoading(true);
     try {
       const res = await fetch(`/api/quotations?search=${encodeURIComponent(search)}`);
       const data = await res.json();

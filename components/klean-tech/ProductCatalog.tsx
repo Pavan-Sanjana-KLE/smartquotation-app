@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import QuantitySelector from "./QuantitySelector";
 import ProductImageThumbnail from "./ProductImageThumbnail";
+import { fetchKleanTechCatalog, peekKleanTechCatalog } from "@/lib/klean-tech-catalog";
 
 interface Product {
   id: string;
@@ -46,32 +47,26 @@ export default function ProductCatalog({ activeCategory, onAddProduct, selectedI
 
   useEffect(() => {
     const loadProducts = async () => {
-      setLoading(true);
+      const cached = peekKleanTechCatalog();
+      if (cached) {
+        setProducts(cached.products);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       try {
-        // Use the dedicated cleantech API for machines/spares
-        const response = await fetch("/api/cleantech/products?limit=100");
-        const text = await response.text();
-        
-        if (!response.ok) {
-          throw new Error(text || `Failed to load products: ${response.status}`);
-        }
-        
-        const data = text ? JSON.parse(text) : { products: [], total: 0 };
-        const productsArray = Array.isArray(data) ? data : (data.products || []);
-        console.log("Loaded products:", productsArray.length);
-        
-        const ktProducts = productsArray.filter((p: any) => p.category === "MACHINE" || p.category === "SPARE");
-        setProducts(ktProducts);
-      } catch (err: any) {
+        const data = await fetchKleanTechCatalog();
+        setProducts(data.products.filter((p) => p.category === "MACHINE" || p.category === "SPARE"));
+      } catch (err: unknown) {
         console.error("Error fetching products:", err);
-        setError(err.message || "Failed to load products");
+        setError(err instanceof Error ? err.message : "Failed to load products");
       } finally {
         setLoading(false);
       }
     };
 
-    loadProducts();
+    void loadProducts();
   }, []);
 
   const handleQuantityChange = (productId: string, qty: number) => {

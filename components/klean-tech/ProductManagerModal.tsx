@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import ProductImageThumbnail from "./ProductImageThumbnail";
 import { hasProductImage } from "@/lib/product-image";
+import { fetchKleanTechCatalog, invalidateKleanTechCatalog, peekKleanTechCatalog } from "@/lib/klean-tech-catalog";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useAppAlert } from "@/components/ui/AppAlert";
 
@@ -50,38 +51,23 @@ export default function ProductManagerModal({ onClose }: Props) {
   });
  
   useEffect(() => {
-    fetchProducts(0);
+    void fetchProducts();
   }, []);
  
-  const fetchProducts = async () => {
-    setLoading(true);
+  const fetchProducts = async (fresh = false) => {
+    const cached = !fresh ? peekKleanTechCatalog() : null;
+    if (cached) {
+      setProducts(cached.products);
+      setTotal(cached.total);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      let allProducts: Product[] = [];
-      let pageNum = 0;
-      let hasMore = true;
-      
-      while (hasMore) {
-        const res = await fetch(`/api/cleantech/products?limit=100&offset=${pageNum * 100}`);
-        if (!res.ok) {
-          console.error("API request failed with status:", res.status);
-          break;
-        }
-        const data = await res.json();
-        if (data.products && Array.isArray(data.products)) {
-          allProducts = [...allProducts, ...data.products];
-          setProducts(allProducts); // Update UI progressively
-          setTotal(data.total);
-          
-          if (allProducts.length >= data.total || data.products.length < 100) {
-            hasMore = false;
-          } else {
-            pageNum++;
-          }
-        } else {
-          console.error("API did not return products array:", data);
-          break;
-        }
-      }
+      if (fresh) invalidateKleanTechCatalog();
+      const data = await fetchKleanTechCatalog({ fresh });
+      setProducts(data.products);
+      setTotal(data.total);
     } catch (e) {
       console.error(e);
     } finally {
@@ -100,7 +86,7 @@ export default function ProductManagerModal({ onClose }: Props) {
     try {
       const res = await fetch(`/api/cleantech/products/${id}`, { method: "DELETE" });
       if (res.ok) {
-        fetchProducts();
+        void fetchProducts(true);
       } else {
         await showAlert({
           title: "Delete failed",
@@ -127,7 +113,7 @@ export default function ProductManagerModal({ onClose }: Props) {
       });
       if (res.ok) {
         setEditingProduct(null);
-        fetchProducts();
+        void fetchProducts(true);
       } else {
         alert("Failed to save changes");
       }
@@ -156,7 +142,7 @@ export default function ProductManagerModal({ onClose }: Props) {
           imagePath: ""
         });
         setActiveTab("catalog");
-        fetchProducts();
+        void fetchProducts(true);
       } else {
         alert("Failed to create product");
       }
@@ -206,7 +192,7 @@ export default function ProductManagerModal({ onClose }: Props) {
       if (res.ok) {
         alert("Products uploaded successfully");
         setActiveTab("catalog");
-        fetchProducts();
+        void fetchProducts(true);
       } else {
         alert("Failed to upload products");
       }

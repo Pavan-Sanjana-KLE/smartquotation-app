@@ -2,8 +2,11 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { QuotationFormValues } from "@/types";
-import { listQuotations } from "@/lib/data/quotations";
-import { convertToWordsINR } from "@/lib/utils";
+import { listQuotations, quotationNumberExists } from "@/lib/data/quotations";
+import { recalculateQuotationTotals } from "@/lib/security/totals";
+import { jsonError } from "@/lib/security/errors";
+import { writeAudit } from "@/lib/audit";
+import { invalidateActivityCache } from "@/lib/data/activity";
 
 export async function GET(req: Request) {
   try {
@@ -15,11 +18,20 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search") || undefined;
 
+    if (searchParams.get("exists") === "1") {
+      const quoteNumber = (search || "").trim();
+      if (!quoteNumber) {
+        return NextResponse.json({ exists: false });
+      }
+      const exists = await quotationNumberExists(quoteNumber, searchParams.get("excludeId") || undefined);
+      return NextResponse.json({ exists });
+    }
+
     const quotations = await listQuotations({ search });
     
     return NextResponse.json(quotations || []);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return jsonError(error, "Could not load quotations");
   }
 }
 
@@ -31,11 +43,20 @@ export async function POST(req: Request) {
     }
 
     const data: QuotationFormValues = await req.json();
+    const productIds = (data.items || []).map((i) => i.productId).filter(Boolean) as string[];
 
-    const existing = await prisma.quotation.findUnique({
-      where: { quoteNumber: data.quoteNumber },
-      select: { id: true, customerId: true },
-    });
+    const [existing, validProducts] = await Promise.all([
+      prisma.quotation.findUnique({
+        where: { quoteNumber: data.quoteNumber },
+        select: { id: true, customerId: true },
+      }),
+      productIds.length
+        ? prisma.product.findMany({
+            where: { id: { in: productIds } },
+            select: { id: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
     let customerId: string;
     if (existing) {
@@ -61,22 +82,11 @@ export async function POST(req: Request) {
       customerId = customer.id;
     }
 
-    // Calculate totals
-    const subtotal = data.items.reduce((sum, item) => sum + Number(item.amount), 0);
-    const gstPercent = Number(data.gstPercent) || 18;
-    const gstAmount = (subtotal * gstPercent) / 100;
-    const grandTotal = subtotal + gstAmount;
+    const totals = recalculateQuotationTotals(data.items as Array<Record<string, unknown>>, data.gstPercent);
+    const { subtotal, gstPercent, gstAmount, grandTotal, amountInWords } = totals;
+    data.items = totals.items as typeof data.items;
 
-    // Convert total to words (basic implementation, you can refine this later)
-    const amountInWords = convertToWordsINR(grandTotal);
-
-    // 1. Verify all productIds exist
-    const productIds = data.items.map(i => i.productId).filter(Boolean) as string[];
-    const validProducts = await prisma.product.findMany({
-      where: { id: { in: productIds } },
-      select: { id: true }
-    });
-    const validProductIds = new Set(validProducts.map(p => p.id));
+    const validProductIds = new Set(validProducts.map((p) => p.id));
 
     const sanitizedItems = data.items.map(item => ({
       ...item,
@@ -158,10 +168,20 @@ export async function POST(req: Request) {
       }
     });
 
+    invalidateActivityCache();
+    await writeAudit({
+      request: req,
+      userId: session.userId,
+      username: session.username,
+      action: existing ? "quotation.updated" : "quotation.created",
+      entity: "quotation",
+      entityId: quotation.id,
+      detail: data.quoteNumber,
+    });
+
     return NextResponse.json({ success: true, id: quotation.id });
   } catch (error: unknown) {
-    console.error("Error creating quotation:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
+    return jsonError(error, "Could not save quotation");
   }
 }
 

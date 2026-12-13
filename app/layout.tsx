@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${roboto.variable} ${roboto.className}`}>
+      <body className={`${roboto.variable} ${roboto.className}`} suppressHydrationWarning>
         <Navbar />
         {children}
       </body>

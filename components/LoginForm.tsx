@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogIn, Mail, Lock } from "lucide-react";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 
 export function LoginForm() {
   const [username, setUsername] = useState("");
@@ -13,6 +14,11 @@ export function LoginForm() {
   const [userFocus, setUserFocus] = useState(false);
   const [passFocus, setPassFocus] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    router.prefetch("/quotation-types");
+    router.prefetch("/settings");
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,7 +34,7 @@ export function LoginForm() {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        router.push("/quotation-types");
+        router.replace(data.mustChangePassword ? "/settings?password=required" : "/quotation-types");
       } else {
         setError(data.error || "Login failed");
         setPending(false);
@@ -60,9 +66,9 @@ export function LoginForm() {
         </div>
       </div>
 
-      <h1 style={{ fontSize: "24px", fontWeight: "700", color: "#0f172a", textAlign: "center", marginBottom: "8px" }}>Sign in with email</h1>
+      <h1 style={{ fontSize: "24px", fontWeight: "700", color: "#0f172a", textAlign: "center", marginBottom: "8px" }}>Sign in</h1>
       <p style={{ fontSize: "13px", color: "#64748b", textAlign: "center", marginBottom: "32px", lineHeight: "1.5" }}>
-        Make a new doc to bring your words, data, and teams together. For free
+        Owner and staff can sign in with username/password or Google.
       </p>
 
       {/* Form */}
@@ -98,7 +104,8 @@ export function LoginForm() {
             id="username" 
             type="text" 
             required 
-            placeholder="Email"
+            placeholder="Username or email"
+            autoComplete="username"
             value={username}
             onFocus={() => setUserFocus(true)}
             onBlur={() => setUserFocus(false)}
@@ -124,6 +131,7 @@ export function LoginForm() {
             type="password" 
             required 
             placeholder="Password"
+            autoComplete="current-password"
             value={password}
             onFocus={() => setPassFocus(true)}
             onBlur={() => setPassFocus(false)}
@@ -132,7 +140,7 @@ export function LoginForm() {
         </div>
         
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <span style={{ fontSize: "13px", color: "#0f172a", fontWeight: "600", cursor: "pointer" }}>Forgot password?</span>
+          <span style={{ fontSize: "13px", color: "#64748b", fontWeight: "600" }}>Ask an administrator to reset access.</span>
         </div>
         
         <button 
@@ -161,6 +169,8 @@ export function LoginForm() {
           {pending ? "Signing in…" : "Get Started"}
         </button>
       </form>
+
+      <GoogleSignInButton onError={setError} />
 
 
 

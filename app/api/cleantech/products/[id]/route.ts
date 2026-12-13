@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { invalidateCleantechProductCache } from "@/lib/cleantech-products";
 
 export async function PUT(
   request: Request,
@@ -27,6 +28,7 @@ export async function PUT(
         unit
       }
     });
+    invalidateCleantechProductCache();
     return NextResponse.json(product);
   } catch (error: any) {
     console.error("PUT product failed:", error);
@@ -47,6 +49,7 @@ export async function DELETE(
     await prisma.product.delete({
       where: { id: params.id }
     });
+    invalidateCleantechProductCache();
     return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

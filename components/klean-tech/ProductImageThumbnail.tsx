@@ -67,6 +67,8 @@ export default function ProductImageThumbnail({
       <img
         src={src}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         onError={() => setFailed(true)}
         style={{
           width: "100%",

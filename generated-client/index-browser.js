@@ -123,13 +123,31 @@ exports.Prisma.TransactionIsolationLevel = makeStrictEnum({
 
 exports.Prisma.UserScalarFieldEnum = {
   id: 'id',
+  username: 'username',
   email: 'email',
   passwordHash: 'passwordHash',
   googleId: 'googleId',
   name: 'name',
   role: 'role',
+  isActive: 'isActive',
+  failedLoginCount: 'failedLoginCount',
+  lockedUntil: 'lockedUntil',
+  lastLoginAt: 'lastLoginAt',
+  mustChangePassword: 'mustChangePassword',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AuditLogScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  username: 'username',
+  action: 'action',
+  entity: 'entity',
+  entityId: 'entityId',
+  detail: 'detail',
+  ip: 'ip',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.CustomerScalarFieldEnum = {
@@ -153,6 +171,9 @@ exports.Prisma.ProductScalarFieldEnum = {
   warranty: 'warranty',
   imagePath: 'imagePath',
   imageText: 'imageText',
+  templateText: 'templateText',
+  companyType: 'companyType',
+  module: 'module',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
@@ -265,6 +286,7 @@ exports.Prisma.ProductDatabaseScalarFieldEnum = {
   id: 'id',
   name: 'name',
   module: 'module',
+  companyType: 'companyType',
   sourceFile: 'sourceFile',
   isActive: 'isActive',
   securityPin: 'securityPin',
@@ -326,6 +348,7 @@ exports.CompanyType = exports.$Enums.CompanyType = {
 
 exports.Prisma.ModelName = {
   User: 'User',
+  AuditLog: 'AuditLog',
   Customer: 'Customer',
   Product: 'Product',
   CompanySettings: 'CompanySettings',

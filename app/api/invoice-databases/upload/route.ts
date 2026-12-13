@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { validateCatalogUpload } from "@/lib/security/upload";
 
 export async function POST(req: Request) {
   try {
@@ -15,6 +16,10 @@ export async function POST(req: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const uploadError = validateCatalogUpload(file, buffer);
+    if (uploadError) {
+      return NextResponse.json({ error: uploadError }, { status: 400 });
+    }
     const fileExtension = file.name.split(".").pop()?.toLowerCase();
 
     let products: any[] = [];

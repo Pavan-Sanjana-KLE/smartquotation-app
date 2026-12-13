@@ -16,7 +16,7 @@ const InvoicePreview = dynamic(() => import("./InvoicePreview"), {
   ssr: false
 });
 import ProductSelect from "@/components/ProductSelect";
-import { fetchCatalogProducts, invalidateCatalogCache } from "@/lib/catalog-cache";
+import { fetchCatalogProducts } from "@/lib/catalog-cache";
 import {
   filterInvoiceProducts,
   fetchLiveMRProduct,
@@ -131,8 +131,7 @@ export default function InvoiceWizard({ initialData }: Props) {
   const loadMRCatalogProducts = async () => {
     setIsLoadingProducts(true);
     try {
-      invalidateCatalogCache("MR_SWIMMING_POOLS");
-      const catalog = await fetchCatalogProducts("MR_SWIMMING_POOLS", { fresh: true });
+      const catalog = await fetchCatalogProducts("MR_SWIMMING_POOLS");
       setProducts(catalog.map(mapCatalogToInvoiceProduct));
     } catch (error) {
       console.error("Error loading MR catalog for invoice:", error);
