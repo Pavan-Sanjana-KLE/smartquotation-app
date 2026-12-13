@@ -4,17 +4,13 @@ SmartQuotation is an internal business app. These controls are in place so it is
 
 ## Authentication
 
-- Passwords are stored as bcrypt hashes.
+- Entry is Google sign-in only. Username/password login is disabled.
 - Sessions use `iron-session` in an httpOnly cookie.
 - Cookies are `Secure` in production and expire after 8 hours.
-- Login accepts username or email.
-- Google sign-in is optional and limited to allowlisted emails that already have an account.
+- Google sign-in is limited to allowlisted emails that already have an account.
 - Unknown Google users cannot self-register.
-- Five failed passwords lock the account for 15 minutes.
-- Login is also rate-limited by IP.
-- First password login requires a password change.
-- Password rules: at least 10 characters, with a letter and a number.
-- Login, logout, failed login, password change, quotation saves, and invoice saves are written to `AuditLog` and structured server logs.
+- Google sign-in is rate-limited by IP.
+- Login, logout, quotation saves, and invoice saves are written to `AuditLog` and structured server logs.
 
 ## Request protection
 
@@ -43,13 +39,13 @@ SmartQuotation is an internal business app. These controls are in place so it is
 
 - `SESSION_SECRET` must be unique and at least 32 characters in production.
 - `.env` is gitignored.
-- Seed no longer prints or resets the admin password on every run.
+- Seed does not publish a username or password for app entry.
 - Database PINs, when set, are stored hashed and are not returned by APIs.
 
 ## Production checklist
 
 1. Rotate `SESSION_SECRET`.
-2. Change the admin password on first login.
+2. Confirm only the intended Gmail addresses are in `GOOGLE_ALLOWED_EMAILS`.
 3. Host the app and database on client-owned accounts.
 4. Apply schema with migrations or a reviewed `db push`, never from an automatic production build.
 5. Confirm HTTPS is enabled so `Secure` cookies work.

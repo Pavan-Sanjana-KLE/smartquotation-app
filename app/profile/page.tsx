@@ -104,13 +104,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <button
-          className="btn btn-primary"
-          style={{ width: "100%", padding: "12px", borderRadius: "10px" }}
-          onClick={() => router.push("/settings")}
-        >
-          Change password
-        </button>
       </div>
     </div>
   );

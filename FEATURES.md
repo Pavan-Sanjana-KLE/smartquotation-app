@@ -27,12 +27,11 @@ This document provides a comprehensive overview of the **SmartQuotation** projec
 * **Fixed company identity**: GSTIN, address, contact details, and standard terms stay on the quotation and invoice templates used by the owner.
 
 ### 5. Security & Authentication
-* **Database login**: Username/email authentication against hashed passwords. The old `admin` / `admin` login is removed.
+* **Google sign-in**: Entry is Google-only. Username/password login and demo accounts are removed.
 * **Team access**: Owner plus optional staff accounts. Google sign-in is limited to allowlisted company emails.
-* **Audit logging**: Login, logout, password changes, and document saves are stored and written as structured logs.
+* **Audit logging**: Login, logout, and document saves are stored and written as structured logs.
 * **Secure Sessions**: Encrypted httpOnly cookies via `iron-session`, 8-hour lifetime, `Secure` in production.
-* **Password Hashing**: bcrypt hashes, password-strength rules, and a forced change on first login.
-* **Lockout and rate limiting**: Repeated failed logins lock the account and are limited per IP.
+* **Rate limiting**: Google sign-in attempts are limited per IP.
 * **API protection**: Unauthenticated API requests return 401. Cross-origin writes are rejected.
 * **Server-side totals**: Quotation and invoice money fields are recalculated on the server.
 * **Upload hardening**: Session required, size/type checks, and file-signature validation.

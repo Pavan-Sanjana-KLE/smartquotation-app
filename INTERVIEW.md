@@ -4,29 +4,16 @@ SmartQuotation is a freelance business app for one company. The owner and one or
 
 ## Demo login
 
-Use the interview account, not the client owner password:
-
-- Username: `demo`
-- Password: `Demo!Smart2026`
-
-This account does not force a password change, so a live demo can start immediately.
-
-The client owner account is separate:
-
-- Username: `admin`
-- Temporary password: `ChangeMe!Smart2026`
-- First login asks for a new password
+Open the app and sign in with an allowlisted Google account. There is no username/password login and no demo password.
 
 ## What to say in an interview
 
 - This is a private internal tool, not a public signup product.
-- Username/password is the handover login and the interview login.
-- Google sign-in is optional and only works for allowlisted company emails.
+- Entry is Google sign-in for allowlisted company emails only.
 - Unknown Google accounts cannot create themselves an account.
-- Passwords are hashed. Sessions are httpOnly cookies.
-- Failed logins lock the account and are rate-limited.
+- Sessions are httpOnly cookies.
 - Quotation and invoice totals are recalculated on the server.
-- Login, logout, password changes, and document saves are written to an audit log.
+- Login, logout, and document saves are written to an audit log.
 
 ## Local demo
 
@@ -35,4 +22,4 @@ npm run db:seed
 npm run dev
 ```
 
-Open [http://localhost:3005](http://localhost:3005) and sign in as `demo`.
+Open [http://localhost:3005](http://localhost:3005) and continue with the allowlisted Google account.

@@ -6,8 +6,7 @@ This document is the operational checklist for taking SmartQuotation live.
 
 - Source code for quotations, invoices, catalogs, PDF, and Word export
 - Database schema and seed scripts
-- Login for the owner and up to two staff accounts
-- Optional Google sign-in for allowlisted company emails
+- Google sign-in for the owner and allowlisted staff emails
 - Audit logging for login and document changes
 - Security controls listed in `SECURITY.md`
 
@@ -15,14 +14,9 @@ This document is the operational checklist for taking SmartQuotation live.
 
 1. Start the app.
 2. Open `/login`.
-3. Sign in with the owner account:
-   - Username: `admin`
-   - Temporary password: the value from `SEED_ADMIN_PASSWORD`, or `ChangeMe!Smart2026` if that was not set
-4. The app redirects to the password page.
-5. Change the password immediately.
-6. If staff will use the app, seed their emails and give each person their own temporary password.
-7. If Google login is required, add the company Gmail addresses to `GOOGLE_ALLOWED_EMAILS`.
-8. Company GSTIN, address, and terms stay on the quotation and invoice templates already in the app.
+3. Sign in with the owner Google account listed in `GOOGLE_ALLOWED_EMAILS`.
+4. If staff will use the app, add their Gmail addresses to `GOOGLE_ALLOWED_EMAILS` and seed matching user emails.
+5. Company GSTIN, address, and terms stay on the quotation and invoice templates already in the app.
 
 ## What the client must own
 
@@ -31,9 +25,7 @@ This document is the operational checklist for taking SmartQuotation live.
 - Domain and HTTPS
 - A unique `SESSION_SECRET`
 - Backup process for the database
-- The new owner password
-- Staff passwords, if employees will log in
-- Google OAuth client, if Google login is enabled
+- Google OAuth client and the allowlisted company emails
 
 ## Environment
 
@@ -69,14 +61,14 @@ Do **not** put `prisma db push` in the production build command.
 2. Build with `npx prisma generate && npx next build`.
 3. Apply schema on the database.
 4. Run seed only if the admin user does not already exist.
-5. Sign in, change the password, and export one quotation PDF, one Word file, and one invoice PDF.
+5. Sign in with Google and export one quotation PDF, one Word file, and one invoice PDF.
 
 ## Acceptance checks
 
-- `admin` / `admin` is rejected
+- Username/password login is disabled
 - Logged-out visits to `/quotation-types` redirect to `/login`
 - Logged-out `/api/quotations` returns 401
-- First login forces a password change
+- Only allowlisted Google accounts can enter
 - Quotation and invoice PDFs still show the existing company GSTIN, address, and terms
 - Quotation PDF and DOCX download
 - Invoice PDF download

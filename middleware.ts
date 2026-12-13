@@ -13,12 +13,6 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/google",
   "/api/auth/google/config",
 ]);
-const PASSWORD_CHANGE_ALLOWED = new Set([
-  "/settings",
-  "/api/auth/me",
-  "/api/auth/password",
-  "/api/auth/logout",
-]);
 
 function withSecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set("X-Content-Type-Options", "nosniff");
@@ -70,17 +64,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (session.isLoggedIn && pathname === "/login") {
-    const dest = session.mustChangePassword ? "/settings" : "/quotation-types";
-    return withSecurityHeaders(NextResponse.redirect(new URL(dest, request.url)));
-  }
-
-  if (session.isLoggedIn && session.mustChangePassword && !PASSWORD_CHANGE_ALLOWED.has(pathname)) {
-    if (isApi) {
-      return withSecurityHeaders(
-        NextResponse.json({ error: "Password change required." }, { status: 403 }),
-      );
-    }
-    return withSecurityHeaders(NextResponse.redirect(new URL("/settings", request.url)));
+    return withSecurityHeaders(NextResponse.redirect(new URL("/quotation-types", request.url)));
   }
 
   return withSecurityHeaders(NextResponse.next());

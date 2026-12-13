@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { randomUUID } from "crypto";
 import { PrismaClient, type UserRole } from "../generated-client";
 import { hashPassword } from "../lib/security/password";
 import { seedProducts } from "./seed-products";
@@ -57,10 +58,8 @@ async function upsertUser(input: {
 
 async function main() {
   const resetPassword = process.env.SEED_RESET_PASSWORD === "true";
-  const ownerPassword = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe!Smart2026";
-  const demoPassword = process.env.SEED_DEMO_PASSWORD ?? "Demo!Smart2026";
-  const employeePassword = process.env.SEED_EMPLOYEE_PASSWORD ?? "Staff!Smart2026";
-  const seedDemo = process.env.SEED_DEMO_USER === "true" || process.env.NODE_ENV !== "production";
+  const ownerPassword = process.env.SEED_ADMIN_PASSWORD ?? randomUUID();
+  const employeePassword = process.env.SEED_EMPLOYEE_PASSWORD ?? randomUUID();
 
   await upsertUser({
     username: "admin",
@@ -68,8 +67,15 @@ async function main() {
     name: "Business Owner",
     role: "ADMIN",
     password: ownerPassword,
-    mustChangePassword: true,
+    mustChangePassword: false,
     resetPassword,
+  });
+
+  await prisma.user.updateMany({
+    where: {
+      OR: [{ username: "demo" }, { email: "demo@smartquotation.local" }],
+    },
+    data: { isActive: false },
   });
 
   if (process.env.SEED_EMPLOYEE1_EMAIL) {
@@ -79,7 +85,7 @@ async function main() {
       name: process.env.SEED_EMPLOYEE1_NAME ?? "Staff 1",
       role: "USER",
       password: employeePassword,
-      mustChangePassword: true,
+      mustChangePassword: false,
       resetPassword,
     });
   }
@@ -91,18 +97,6 @@ async function main() {
       name: process.env.SEED_EMPLOYEE2_NAME ?? "Staff 2",
       role: "USER",
       password: employeePassword,
-      mustChangePassword: true,
-      resetPassword,
-    });
-  }
-
-  if (seedDemo) {
-    await upsertUser({
-      username: "demo",
-      email: "demo@smartquotation.local",
-      name: "Interview Demo",
-      role: "USER",
-      password: demoPassword,
       mustChangePassword: false,
       resetPassword,
     });
@@ -135,10 +129,7 @@ async function main() {
 
   if (process.env.NODE_ENV !== "production") {
     console.log("Seed complete.");
-    console.log("Owner username: admin");
-    if (seedDemo) console.log("Interview demo username: demo");
-    console.log("Passwords come from SEED_* env vars or the documented defaults.");
-    console.log("Owner and staff must change temporary passwords after first login.");
+    console.log("App entry is Google sign-in for allowlisted emails.");
   } else {
     console.log("Seed complete.");
   }

@@ -36,7 +36,11 @@ export function GoogleSignInButton({ onError }: { onError: (message: string) => 
     fetch("/api/auth/google/config")
       .then((res) => res.json())
       .then((data) => {
-        if (cancelled || !data.enabled || !data.clientId) return;
+        if (cancelled) return;
+        if (!data.enabled || !data.clientId) {
+          onError("Google sign-in is not configured.");
+          return;
+        }
         setClientId(data.clientId);
         setEnabled(true);
       })
@@ -105,15 +109,16 @@ export function GoogleSignInButton({ onError }: { onError: (message: string) => 
     document.body.appendChild(script);
   }, [clientId, enabled, onError, router]);
 
-  if (!enabled) return null;
+  if (!enabled) {
+    return (
+      <div style={{ textAlign: "center", fontSize: 13, color: "#64748b", minHeight: 44 }}>
+        Loading Google sign-in…
+      </div>
+    );
+  }
 
   return (
-    <div style={{ marginTop: 18 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
-        <div style={{ flex: 1, height: 1, background: "#e2e8f0" }} />
-        <span style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>or</span>
-        <div style={{ flex: 1, height: 1, background: "#e2e8f0" }} />
-      </div>
+    <div>
       <div ref={buttonRef} style={{ display: pending ? "none" : "flex", justifyContent: "center", minHeight: 44 }} />
       {pending ? (
         <div style={{ textAlign: "center", fontSize: 14, fontWeight: 600, color: "#0f172a" }}>Signing in…</div>

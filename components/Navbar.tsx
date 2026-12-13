@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, LogOut, ChevronLeft, Settings } from "lucide-react";
+import { Search, LogOut, ChevronLeft } from "lucide-react";
 
 export default function Navbar() {
   const router = useRouter();
@@ -12,7 +12,6 @@ export default function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    router.prefetch("/settings");
     router.prefetch("/quotation-types");
     router.prefetch("/login");
   }, [router]);
@@ -120,14 +119,6 @@ export default function Navbar() {
           )}
 
           <div style={{ display: "flex", alignItems: "center", gap: "12px", marginLeft: "8px", paddingLeft: "16px", borderLeft: "1px solid var(--border-subtle)" }}>
-            <button
-              onClick={() => router.push("/settings")}
-              className="logout-button"
-              style={{ display: "flex", alignItems: "center", gap: "8px" }}
-            >
-              <Settings size={16} />
-              <span>Password</span>
-            </button>
             <button
               onClick={handleLogout}
               disabled={loggingOut}
